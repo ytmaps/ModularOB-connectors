@@ -51,9 +51,9 @@ Then enable the bundle in **Plugins** and open the model menu to choose a vault.
 
 ```sh
 npm pack --cache /tmp/dsh-npm-cache --pack-destination /tmp
-git tag v0.3.1
-git push origin v0.3.1
-gh release create v0.3.1 /tmp/local-dsh-obsidian-connector-0.3.1.tgz --title v0.3.1
+git tag v0.3.2
+git push origin v0.3.2
+gh release create v0.3.2 /tmp/local-dsh-obsidian-connector-0.3.2.tgz --title v0.3.2
 ```
 
 The tarball name follows the package name. GitHub installation uses the repository, not the tarball; attach the tarball only for offline installation.

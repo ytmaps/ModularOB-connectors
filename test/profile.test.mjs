@@ -50,6 +50,7 @@ test('the bundled profile uses the DSH schema', async () => {
     assert.equal(text.includes('flowtext-version'), false)
     assert.equal(text.includes('file-types'), false)
     assert.equal(text.includes('collection:'), false)
+    assert.equal(text.includes('搜索间接描述时优先选择 collection'), false)
     assert.equal(store.describe().charCount, text.length)
     const parsed = store.model()
     assert.equal(typeof parsed.model.scopes[0].rules, 'string')

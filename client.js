@@ -34,15 +34,14 @@ window.__ModuleLoader__.load({
       'profile.bundled': 'bundled default',
       'profile.custom': 'customized',
       'profile.loading': 'Loading vault profile…',
-      'profile.hint': 'This text is sent as part of the system prompt only in conversations that selected an Obsidian vault. It is copied verbatim from FLOWTEXT.md; edits here apply to every selected vault and take effect on the next message.',
       'profile.save': 'Save',
       'profile.saved': 'Vault profile saved.',
       'profile.saveFailed': 'Could not save the vault profile.',
-      'profile.reset': 'Restore bundled default',
-      'profile.resetConfirm': 'Replace your edits with the bundled FLOWTEXT.md?',
+      'profile.reset': 'Restore default',
+      'profile.resetConfirm': 'Replace your edits with the default content?',
       'profile.restore': 'Restore',
       'profile.cancel': 'Cancel',
-      'profile.restored': 'Bundled default restored.',
+      'profile.restored': 'Default restored.',
       'profile.tooLong': 'The profile exceeds {max} characters.',
       'profile.loadFailed': 'Could not load the vault profile.',
       'profile.creation.target': 'New-note folder',
@@ -131,15 +130,14 @@ window.__ModuleLoader__.load({
       'profile.bundled': '内置默认',
       'profile.custom': '已自定义',
       'profile.loading': '正在加载仓库说明…',
-      'profile.hint': '这段文字只会在已选择 Obsidian 仓库的对话中作为系统提示词发送。内容逐字来自 FLOWTEXT.md；此处的修改会应用到所有已选仓库，并在下一条消息生效。',
       'profile.save': '保存',
       'profile.saved': '仓库说明已保存。',
       'profile.saveFailed': '无法保存仓库说明。',
-      'profile.reset': '恢复内置默认',
-      'profile.resetConfirm': '用内置 FLOWTEXT.md 覆盖你的修改？',
+      'profile.reset': '恢复默认',
+      'profile.resetConfirm': '用默认内容覆盖你的修改？',
       'profile.restore': '恢复',
       'profile.cancel': '取消',
-      'profile.restored': '已恢复内置默认。',
+      'profile.restored': '已恢复默认。',
       'profile.tooLong': '仓库说明超过 {max} 个字符。',
       'profile.loadFailed': '无法加载仓库说明。',
       'profile.creation.target': '新建目录',
@@ -253,10 +251,12 @@ window.__ModuleLoader__.load({
 
 .dsoc-settings { display:flex; flex-direction:column; gap:10px; }
 .dsoc-sticky { position:sticky; top:0; z-index:3; display:flex; flex-direction:column; gap:8px; background:var(--dsw-alias-bg-base); padding:2px 0 0; }
-.dsoc-sticky .dsoc-tabs { background:var(--dsw-alias-bg-base); }
+.dsoc-sticky .dsoc-tabbar { background:var(--dsw-alias-bg-base); }
 .dsoc-settings-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .dsoc-settings-toolbar .dsoc-muted { flex:1 1 auto; min-width:100px; }
-.dsoc-tabs { display:flex; flex-wrap:wrap; gap:2px; border-bottom:1px solid var(--dsw-alias-border-l1); }
+.dsoc-tabbar { display:flex; align-items:center; gap:4px; border-bottom:1px solid var(--dsw-alias-border-l1); }
+.dsoc-tabs { display:flex; flex-wrap:wrap; align-items:center; gap:2px; flex:1 1 auto; }
+.dsoc-tabs-status { margin-left:auto; padding:0 4px; font-size:11px; color:var(--dsw-alias-label-secondary); white-space:nowrap; }
 .dsoc-tab { border:0; border-bottom:2px solid transparent; background:transparent; color:var(--dsw-alias-label-secondary); font:inherit; font-size:12px; padding:8px 10px; cursor:pointer; }
 .dsoc-tab--active { color:var(--dsw-alias-label-primary); border-bottom-color:var(--dsw-alias-brand-primary); }
 .dsoc-settings-content { display:flex; flex-direction:column; gap:10px; }
@@ -970,10 +970,10 @@ window.__ModuleLoader__.load({
           h('option', { key: 'none', value: '' }, t('profile.validationVaultNone')),
           ...vaults.filter(vault => vault.exists).map(vault => h('option', { key: vault.id, value: vault.id }, vault.label ?? vault.path)),
         ]),
-        dirty ? h('span', { key: 'dirty', className: 'dsoc-muted' }, t('profile.unsaved')) : null,
         h('button', { key: 'source', type: 'button', className: 'dsoc-btn', onClick: sourceMode ? exitSource : enterSource }, sourceMode ? t('profile.formMode') : t('profile.sourceMode')),
         h('button', { key: 'reset', type: 'button', className: 'dsoc-btn', disabled: Boolean(pending), onClick: resetDefault }, t('profile.reset')),
         h('button', { key: 'save', type: 'button', className: 'dsoc-btn dsoc-btn--primary', disabled: Boolean(pending) || (!sourceMode && draft === null), onClick: sourceMode ? saveSource : save }, t('profile.save')),
+        sourceMode && dirty ? h('span', { key: 'source-dirty', className: 'dsoc-tabs-status' }, t('profile.unsaved')) : null,
       ])
 
       if (sourceMode) {
@@ -999,14 +999,17 @@ window.__ModuleLoader__.load({
         ])
       }
 
-      const tabButtons = h('div', { key: 'tabs', className: 'dsoc-tabs', role: 'tablist' }, TABS.map(name => h('button', {
-        key: name,
-        type: 'button',
-        role: 'tab',
-        'aria-selected': tab === name ? 'true' : 'false',
-        className: `dsoc-tab${tab === name ? ' dsoc-tab--active' : ''}`,
-        onClick: () => setTab(name),
-      }, t(`profile.tab.${name}`))))
+      const tabButtons = h('div', { key: 'tabs', className: 'dsoc-tabbar' }, [
+        h('div', { key: 'list', className: 'dsoc-tabs', role: 'tablist' }, TABS.map(name => h('button', {
+          key: name,
+          type: 'button',
+          role: 'tab',
+          'aria-selected': tab === name ? 'true' : 'false',
+          className: `dsoc-tab${tab === name ? ' dsoc-tab--active' : ''}`,
+          onClick: () => setTab(name),
+        }, t(`profile.tab.${name}`)))),
+        dirty ? h('span', { key: 'dirty', className: 'dsoc-tabs-status' }, t('profile.unsaved')) : null,
+      ])
 
       const collectionCards = draft.collections.map((collection, index) => h(Card, {
         key: `collection-${index}`,

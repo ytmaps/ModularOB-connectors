@@ -34,7 +34,7 @@ The skills use the Obsidian CLI through `bash` (Obsidian must be open with its C
 
 - `profile/VAULT.md` is the bundled default. This repository ships the author's complete profile; replace the file or edit it in settings before using the plugin with a different vault.
 - It is injected as a system-prompt section **only when the conversation's selected vault is present**; sessions without a vault pay nothing.
-- Edits are saved to `$DSH_HOME/obsidian-connector/profile.md` (0600), replacing the bundled text. **Restore bundled default** deletes that override.
+- Edits are saved to `$DSH_HOME/obsidian-connector/profile.md` (0600), replacing the bundled text. **Restore default** deletes that override.
 - The profile is one global text: it applies to whichever vault the conversation selects. If you switch primary vaults, edit it for the new one.
 - The limit is 64,000 characters. The text is sent with `interpolate: false`, so `{{...}}` is not treated as a prompt variable.
 
