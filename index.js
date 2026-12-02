@@ -1,0 +1,66 @@
+/**
+ * Host half of the Obsidian connector.
+ *
+ * It discovers Obsidian vaults, stores the vault each conversation selects,
+ * registers the official connector skills, and exposes the one vault file tool
+ * plus the composer picker's authenticated API.
+ */
+
+import { registerVaultApi } from './lib/api.js'
+import { createObsidianService } from './lib/obsidian.js'
+import { createProfileStore } from './lib/profile.js'
+import { registerSkills } from './lib/skills.js'
+import { registerObsidianFileTool } from './lib/tool.js'
+
+/** Bundle row id. */
+export const name = 'obsidian-connector'
+
+/** The vault file tool is the connector's model-facing surface. */
+export const inject = ['tools']
+
+/**
+ * @param {import('@deepseek-ai/cordis').Context} ctx
+ * @param {unknown} config
+ */
+export function apply(ctx, config) {
+  const obsidian = createObsidianService(config)
+  const profile = createProfileStore()
+
+  ctx.effect(() => registerObsidianFileTool(ctx, obsidian), 'obsidian-connector: vault file tool')
+
+  ctx.inject(['skills'], (skillCtx) => {
+    skillCtx.effect(() => registerSkills(skillCtx), 'obsidian-connector: skills')
+  })
+
+  ctx.inject(['systemPrompt'], (promptCtx) => {
+    promptCtx.effect(() => promptCtx.systemPrompt.context({
+      name: 'obsidian-vault',
+      order: 60,
+      // Vault names and paths are literal data, never prompt templates.
+      interpolate: false,
+      // Empty when the conversation has no explicit vault choice, so sessions
+      // that never use Obsidian stay untouched.
+      text: (context) => obsidian.promptText(context?.agent?.id ?? context?.scope?.id),
+    }), 'obsidian-connector: vault context')
+
+    // The bundled flowtext profile, injected only for a conversation that has
+    // selected a vault. A section with an empty text is dropped by assembly, so
+    // sessions without a vault pay nothing.
+    promptCtx.effect(() => promptCtx.systemPrompt.section({
+      name: 'obsidian-vault-profile',
+      order: 70,
+      interpolate: false,
+      text: (context) => {
+        const sessionId = context?.agent?.id ?? context?.scope?.id
+        return obsidian.selectedVault(sessionId) === null ? '' : profile.text()
+      },
+    }), 'obsidian-connector: vault profile')
+  })
+
+  ctx.inject(['webServer', 'connection'], (webCtx) => {
+    webCtx.effect(
+      () => registerVaultApi(webCtx, obsidian, { connection: webCtx.connection, profile }),
+      'obsidian-connector: vault api',
+    )
+  })
+}

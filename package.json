@@ -1,0 +1,54 @@
+{
+  "name": "@local/dsh-obsidian-connector",
+  "version": "0.2.0",
+  "private": false,
+  "description": "Obsidian connector: official connector skills plus a per-conversation vault picker for DeepSeek Harness.",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "skills",
+    "profile",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "pack:check": "npm pack --dry-run"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  },
+  "keywords": [
+    "dsh-plugin",
+    "obsidian",
+    "obsidian-vault",
+    "skills"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ytmaps/ModularOB-connectors.git"
+  },
+  "homepage": "https://github.com/ytmaps/ModularOB-connectors#readme",
+  "bugs": {
+    "url": "https://github.com/ytmaps/ModularOB-connectors/issues"
+  }
+}

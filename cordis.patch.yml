@@ -1,0 +1,3 @@
+- insert:
+    - id: obsidian-connector
+      name: '@local/dsh-obsidian-connector'
