@@ -42,10 +42,10 @@ The settings page is a tabbed editor, not a raw text box:
 
 | Tab | What it edits |
 |---|---|
-| Collections | title, ID, folders, aliases, file types, date rule |
-| Path rules | path globs and the rules that apply under them |
-| Templates | template title, ID, file path, aliases, associated collection |
-| Creation | default new-note folder, image/attachment folder, default template |
+| Collections | title, ID, folders, aliases, date rule |
+| Path rules | path globs and one multi-line rules block |
+| Templates | template title, ID, file path, aliases |
+| Creation | default new-note folder, image/attachment folder, default template, and a live summary of the bound folder/template |
 | Body & workflow | free-Markdown sections such as vault overview and the Luhmann workflow |
 | Advanced | raw source mode, parser warnings, active-note toggle |
 

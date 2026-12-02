@@ -104,7 +104,6 @@ test('vault API authenticates and dispatches', async () => {
       '    title: Notes',
       '    roots: [Notes]',
       '    aliases: [note]',
-      '    file-types: [md]',
       'scopes: []',
       'templates: {}',
       'creation: {}',

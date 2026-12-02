@@ -45,6 +45,12 @@ window.__ModuleLoader__.load({
       'profile.restored': 'Bundled default restored.',
       'profile.tooLong': 'The profile exceeds {max} characters.',
       'profile.loadFailed': 'Could not load the vault profile.',
+      'profile.creation.target': 'New-note folder',
+      'profile.creation.template': 'Default template',
+      'profile.creation.templatePath': 'Template path',
+      'profile.creation.templateFolder': 'Template folder',
+      'profile.creation.notSet': 'Not set',
+      'profile.creation.binding': 'When creating a note: write under {folder} using {template}.',
       'profile.chars': 'characters',
       'profile.tab.collections': 'Collections',
       'profile.tab.scopes': 'Path rules',
@@ -136,6 +142,12 @@ window.__ModuleLoader__.load({
       'profile.restored': '已恢复内置默认。',
       'profile.tooLong': '仓库说明超过 {max} 个字符。',
       'profile.loadFailed': '无法加载仓库说明。',
+      'profile.creation.target': '新建目录',
+      'profile.creation.template': '默认模板',
+      'profile.creation.templatePath': '模板路径',
+      'profile.creation.templateFolder': '模板所在目录',
+      'profile.creation.notSet': '未设置',
+      'profile.creation.binding': '新建笔记时：在 {folder} 下创建，使用 {template}。',
       'profile.chars': '字符',
       'profile.tab.collections': '资料类型',
       'profile.tab.scopes': '路径规则',
@@ -249,6 +261,7 @@ window.__ModuleLoader__.load({
 .dsoc-tab--active { color:var(--dsw-alias-label-primary); border-bottom-color:var(--dsw-alias-brand-primary); }
 .dsoc-settings-content { display:flex; flex-direction:column; gap:10px; }
 .dsoc-card { display:flex; flex-direction:column; gap:8px; min-width:0; padding:10px; border:1px solid var(--dsw-alias-border-l1); border-radius:8px; background:color-mix(in srgb, var(--dsw-alias-bg-base) 95%, var(--dsw-alias-label-primary) 5%); }
+.dsoc-creation-summary { display:flex; flex-direction:column; gap:2px; padding-top:8px; border-top:1px solid var(--dsw-alias-border-l1); color:var(--dsw-alias-label-secondary); font-size:11px; }
 .dsoc-card-grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; align-items:start; }
 .dsoc-card-list { display:flex; flex-direction:column; gap:10px; }
 .dsoc-btn { white-space:nowrap; }
@@ -622,7 +635,6 @@ window.__ModuleLoader__.load({
       return h('span', { className: 'dsoc-model' }, children)
     }
 
-    const FILE_TYPE_OPTIONS = ['md', 'canvas', 'base', 'pdf', 'docx', 'xlsx', 'pptx', 'doc', 'xls', 'ppt', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg']
     const TABS = ['collections', 'scopes', 'templates', 'creation', 'body', 'advanced']
 
     function cloneModel(model) {
@@ -709,55 +721,6 @@ window.__ModuleLoader__.load({
           className: 'dsoc-add',
           onClick: () => onChange([...list, '']),
         }, `+ ${t('profile.addPath')}`),
-      ])
-    }
-
-    function RuleRows({ t, values, onChange }) {
-      const list = Array.isArray(values) ? values : []
-      const setAt = (index, value) => {
-        const next = [...list]
-        next[index] = value
-        onChange(next)
-      }
-      return h('div', { className: 'dsoc-field' }, [
-        h('span', { key: 'label', className: 'dsoc-field-label' }, t('profile.field.rules')),
-        ...list.map((value, index) => h('div', { key: `rule-${index}`, className: 'dsoc-row-line dsoc-row-line--top' }, [
-          h('textarea', {
-            key: 'input',
-            className: 'dsoc-textarea dsoc-textarea--rule',
-            value,
-            rows: 2,
-            onChange: event => setAt(index, event.target.value),
-          }),
-          h('button', {
-            key: 'remove',
-            type: 'button',
-            className: 'dsoc-btn dsoc-btn--small',
-            title: t('profile.remove'),
-            onClick: () => onChange(list.filter((_, item) => item !== index)),
-          }, '−'),
-        ])),
-        h('button', {
-          key: 'add',
-          type: 'button',
-          className: 'dsoc-add',
-          onClick: () => onChange([...list, '']),
-        }, `+ ${t('profile.addRule')}`),
-      ])
-    }
-
-    function FileTypeChecks({ t, values, onChange }) {
-      const list = Array.isArray(values) ? values : []
-      return h('div', { className: 'dsoc-field' }, [
-        h('span', { key: 'label', className: 'dsoc-field-label' }, t('profile.field.fileTypes')),
-        h('div', { key: 'checks', className: 'dsoc-checkbox-row' }, FILE_TYPE_OPTIONS.map(type => h('label', { key: type, className: 'dsoc-check' }, [
-          h('input', {
-            type: 'checkbox',
-            checked: list.includes(type),
-            onChange: () => onChange(list.includes(type) ? list.filter(item => item !== type) : [...list, type]),
-          }),
-          type,
-        ]))),
       ])
     }
 
@@ -1073,12 +1036,6 @@ window.__ModuleLoader__.load({
           help: t('profile.field.aliasesHelp'),
           onChange: value => update(next => { next.collections[index].aliases = value.split(/[,，]/).map(item => item.trim()).filter(Boolean) }),
         }),
-        h(FileTypeChecks, {
-          key: 'types',
-          t,
-          values: collection.fileTypes,
-          onChange: values => update(next => { next.collections[index].fileTypes = values }),
-        }),
         h(SelectField, {
           key: 'date-source',
           label: t('profile.field.dateSource'),
@@ -1129,12 +1086,15 @@ window.__ModuleLoader__.load({
           onChange: values => update(next => { next.scopes[index].paths = values }),
           onPick: openPicker,
         }),
-        h(RuleRows, {
-          key: 'rules',
-          t,
-          values: scope.rules,
-          onChange: values => update(next => { next.scopes[index].rules = values }),
-        }),
+        h('label', { key: 'rules', className: 'dsoc-field' }, [
+          h('span', { key: 'label', className: 'dsoc-field-label' }, t('profile.field.rules')),
+          h('textarea', {
+            className: 'dsoc-textarea',
+            rows: 5,
+            value: scope.rules ?? '',
+            onChange: event => update(next => { next.scopes[index].rules = event.target.value }),
+          }),
+        ]),
       ]))
 
       const templateCards = draft.templates.map((template, index) => h(Card, {
@@ -1163,19 +1123,21 @@ window.__ModuleLoader__.load({
           value: (template.aliases ?? []).join(', '),
           onChange: value => update(next => { next.templates[index].aliases = value.split(/[,，]/).map(item => item.trim()).filter(Boolean) }),
         }),
-        h(SelectField, {
-          key: 'collection',
-          label: t('profile.field.collection'),
-          value: template.collection,
-          onChange: value => update(next => { next.templates[index].collection = value }),
-          options: [
-            { value: '', label: t('profile.field.collectionNone') },
-            ...draft.collections.map(collection => ({ value: collection.id, label: collection.title || collection.id })),
-          ],
-        }),
       ]))
 
       const creation = draft.creation ?? {}
+      const defaultTemplate = draft.templates.find(template => template.id === creation.defaultTemplate)
+      const templateFolder = defaultTemplate?.path
+        ? (defaultTemplate.path.includes('/') ? defaultTemplate.path.split('/').slice(0, -1).join('/') : t('profile.vaultRoot'))
+        : ''
+      const creationSummary = h('div', { className: 'dsoc-creation-summary' }, [
+        h('div', { key: 'binding' }, t('profile.creation.binding', {
+          folder: creation.defaultFolder || t('profile.creation.notSet'),
+          template: defaultTemplate?.title || t('profile.creation.notSet'),
+        })),
+        h('div', { key: 'path' }, `${t('profile.creation.templatePath')}: ${defaultTemplate?.path || t('profile.creation.notSet')}`),
+        h('div', { key: 'folder' }, `${t('profile.creation.templateFolder')}: ${templateFolder || t('profile.creation.notSet')}`),
+      ])
       const creationForm = h('div', { className: 'dsoc-grid' }, [
         h(SinglePathField, {
           key: 'default-folder',
@@ -1200,7 +1162,7 @@ window.__ModuleLoader__.load({
           onChange: value => update(next => { next.creation.defaultTemplate = value }),
           options: [
             { value: '', label: t('profile.field.collectionNone') },
-            ...draft.templates.map(template => ({ value: template.id, label: template.title || template.id })),
+            ...draft.templates.map(template => ({ value: template.id, label: `${template.title || template.id} — ${template.path}` })),
           ],
         }),
       ])
@@ -1256,20 +1218,20 @@ window.__ModuleLoader__.load({
       if (tab === 'collections') {
         content = [
           h('div', { key: 'grid', className: 'dsoc-card-grid' }, collectionCards),
-          h('button', { key: 'add', type: 'button', className: 'dsoc-add', onClick: () => update(next => { next.collections.push({ id: '', title: '', roots: [''], aliases: [], fileTypes: ['md'], date: { source: '', format: '', property: '' } }) }) }, `+ ${t('profile.addCollection')}`),
+          h('button', { key: 'add', type: 'button', className: 'dsoc-add', onClick: () => update(next => { next.collections.push({ id: '', title: '', roots: [''], aliases: [], date: { source: '', format: '', property: '' } }) }) }, `+ ${t('profile.addCollection')}`),
         ]
       } else if (tab === 'scopes') {
         content = [
           h('div', { key: 'grid', className: 'dsoc-card-grid' }, scopeCards),
-          h('button', { key: 'add', type: 'button', className: 'dsoc-add', onClick: () => update(next => { next.scopes.push({ paths: [''], rules: [''] }) }) }, `+ ${t('profile.addScope')}`),
+          h('button', { key: 'add', type: 'button', className: 'dsoc-add', onClick: () => update(next => { next.scopes.push({ paths: [''], rules: '' }) }) }, `+ ${t('profile.addScope')}`),
         ]
       } else if (tab === 'templates') {
         content = [
           h('div', { key: 'grid', className: 'dsoc-card-grid' }, templateCards),
-          h('button', { key: 'add', type: 'button', className: 'dsoc-add', onClick: () => update(next => { next.templates.push({ id: '', title: '', path: '', aliases: [], collection: '' }) }) }, `+ ${t('profile.addTemplate')}`),
+          h('button', { key: 'add', type: 'button', className: 'dsoc-add', onClick: () => update(next => { next.templates.push({ id: '', title: '', path: '', aliases: [] }) }) }, `+ ${t('profile.addTemplate')}`),
         ]
       } else if (tab === 'creation') {
-        content = [h(Card, { key: 'creation', title: t('profile.tab.creation') }, creationForm)]
+        content = [h(Card, { key: 'creation', title: t('profile.tab.creation') }, [creationForm, creationSummary])]
       } else if (tab === 'body') {
         content = [
           h('div', { key: 'list', className: 'dsoc-card-list' }, bodyCards),

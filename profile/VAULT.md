@@ -10,8 +10,6 @@ collections:
       - 帮助文档
       - 功能说明
       - 模块化OB
-    file-types:
-      - md
   assistants:
     title: 助手资源
     roots:
@@ -29,10 +27,6 @@ collections:
       - 电子书
       - 读书笔记
       - 阅读笔记
-    file-types:
-      - md
-      - pdf
-      - canvas
   contacts:
     title: 人际关系
     roots:
@@ -42,8 +36,6 @@ collections:
       - 人物
       - 人脉
       - 关系卡片
-    file-types:
-      - md
   documents:
     title: 办公文档
     roots:
@@ -51,13 +43,6 @@ collections:
     aliases:
       - 办公文档
       - Office
-    file-types:
-      - docx
-      - xlsx
-      - pptx
-      - doc
-      - xls
-      - ppt
   inbox:
     title: 笔记收集箱
     roots:
@@ -98,8 +83,6 @@ collections:
       - 日志
       - 每日笔记
       - 日常记录
-    file-types:
-      - md
     date:
       source: filename
       format: YYYY-MM-DD
@@ -110,8 +93,6 @@ collections:
     aliases:
       - 年记
       - 年度日志
-    file-types:
-      - md
     date:
       source: filename
       format: YYYY
@@ -122,8 +103,6 @@ collections:
     aliases:
       - 月记
       - 月度日志
-    file-types:
-      - md
     date:
       source: filename
       format: YYYY-MM
@@ -134,8 +113,6 @@ collections:
     aliases:
       - 周记
       - 周度日志
-    file-types:
-      - md
     date:
       source: filename
       format: YYYY-Www
@@ -150,18 +127,18 @@ collections:
 scopes:
   - paths:
       - Documents/Dailynote/**
-    rules:
-      - 当前文件属于日记系统。
-      - 日记使用 data 属性记录自然日期，属性名 data 是历史命名，必须保留。
-      - data 属性值使用 YYYY-MM-DD 格式。
-      - 修改已有日记时保留原有 YAML 属性和嵌入模块。
+    rules: |-
+      当前文件属于日记系统。
+      日记使用 data 属性记录自然日期，属性名 data 是历史命名，必须保留。
+      data 属性值使用 YYYY-MM-DD 格式。
+      修改已有日记时保留原有 YAML 属性和嵌入模块。
   - paths:
       - Documents/I.P.A.R.A/**
-    rules:
-      - 当前文件属于 I.P.A.R.A 笔记系统。
-      - 用户要求给 Markdown 笔记关联主题时，先列出对应领域“归档/卡片盒笔记主题索引卡”目录中已有的 .canvas 文件。
-      - 用户选定主题后，将对应 canvas 文件链接写入“卡片盒笔记主题”属性。
-      - 属性值使用带双引号的 Wiki 链接，例如："[[Documents/I.P.A.R.A/工作领域/归档/卡片盒笔记主题索引卡/JS语法.canvas|JS语法]]"。
+    rules: |-
+      当前文件属于 I.P.A.R.A 笔记系统。
+      用户要求给 Markdown 笔记关联主题时，先列出对应领域“归档/卡片盒笔记主题索引卡”目录中已有的 .canvas 文件。
+      用户选定主题后，将对应 canvas 文件链接写入“卡片盒笔记主题”属性。
+      属性值使用带双引号的 Wiki 链接，例如："[[Documents/I.P.A.R.A/工作领域/归档/卡片盒笔记主题索引卡/JS语法.canvas|JS语法]]"。
 templates:
   default-note:
     title: 普通笔记模板
@@ -175,28 +152,25 @@ templates:
     aliases:
       - 日记
       - 每日日记
-    collection: daily-notes
   weekly-note:
     title: 周记模板
     path: Assistants/Templater/日记/周记模板1.md
     aliases:
       - 周记
-    collection: weekly-notes
   monthly-note:
     title: 月记模板
     path: Assistants/Templater/日记/月记模板1.md
     aliases:
       - 月记
-    collection: monthly-notes
   yearly-note:
     title: 年记模板
     path: Assistants/Templater/日记/年记模板1.md
     aliases:
       - 年记
-    collection: yearly-notes
 creation:
   default-folder: Documents/I.P.A.R.A/0-收集箱
   image-folder: Extras/附件
+  default-template: default-note
 ---
 
 # Vault 概览
