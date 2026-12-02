@@ -3,7 +3,7 @@
 Three things, nothing else:
 
 1. **A vault picker in the native model menu.** The list comes from Obsidian's own registry (`obsidian.json`). The choice is stored per conversation.
-2. **A bundled vault profile.** The repository ships a complete `FLOWTEXT.md` (the author's vault map and workflow). It is sent as part of the system prompt only in conversations that selected a vault. Edit it in the plugin settings for your own vault; no parsing, imports, or per-vault lookup.
+2. **A DSH-native vault profile.** `profile/VAULT.md` ships the author's vault map and workflow. It is sent as part of the system prompt only in conversations that selected a vault. Edit it with the tabbed settings form; it is not FlowText's file and has no FlowText-only fields.
 3. **The official Obsidian connector skills.** Markdown, Bases, Canvas, CLI, Headless, Defuddle, and Knap are registered as DSH skills, so the agent loads the same instructions the official connector installs.
 
 One small tool, `obsidian_file`, gives the agent vault-relative read/list/search/write access to the selected vault. It exists because a sandboxed shell cannot write files outside the conversation workspace; the skills do the rest.
@@ -30,15 +30,31 @@ Edit the vault profile from the sidebar **Plugins** page: open **Obsidian connec
 
 The skills use the Obsidian CLI through `bash` (Obsidian must be open with its CLI enabled), and Obsidian Headless (`ob`) for Sync/Publish. Defuddle and Knap are installed by the agent from npm only when the user agrees.
 
-## Vault profile
+## Vault profile and settings editor
 
-- `profile/FLOWTEXT.md` is the bundled default. This repository ships the author's complete profile; replace the file or edit it in settings before using the plugin with a different vault.
-- The text is one global profile, not a per-vault or live mirror of FlowText's file.
+- `profile/VAULT.md` is the bundled default. This repository ships the author's complete profile; replace the file or edit it in settings before using the plugin with a different vault.
 - It is injected as a system-prompt section **only when the conversation's selected vault is present**; sessions without a vault pay nothing.
-- Edits in the settings page are saved to `$DSH_HOME/obsidian-connector/profile.md` (0600) and replace the bundled text. **Restore bundled default** deletes that override.
+- Edits are saved to `$DSH_HOME/obsidian-connector/profile.md` (0600), replacing the bundled text. **Restore bundled default** deletes that override.
 - The profile is one global text: it applies to whichever vault the conversation selects. If you switch primary vaults, edit it for the new one.
-- The profile is a snapshot. It does not read `FLOWTEXT.md` at runtime, so edits made in FlowText/Obsidian do not propagate automatically; update the text here or restore the bundled file after repackaging.
-- The limit is 64,000 characters. The text is sent verbatim with `interpolate: false`, so `{{...}}` is not treated as a prompt variable.
+- The limit is 64,000 characters. The text is sent with `interpolate: false`, so `{{...}}` is not treated as a prompt variable.
+
+The settings page is a tabbed editor, not a raw text box:
+
+| Tab | What it edits |
+|---|---|
+| Collections | title, ID, folders, aliases, file types, date rule |
+| Path rules | path globs and the rules that apply under them |
+| Templates | template title, ID, file path, aliases, associated collection |
+| Creation | default new-note folder, image/attachment folder, default template |
+| Body & workflow | free-Markdown sections such as vault overview and the Luhmann workflow |
+| Advanced | raw source mode, parser warnings, active-note toggle |
+
+- Each card and list has `+` / `−` controls; deleting asks for confirmation.
+- Path fields have a **Choose** button that lists folders from a selected validation vault.
+- **Source** mode shows the exact saved profile; switching back to the form reparses it.
+- The header has **Read the active note** (on by default). When the selected vault is active in Obsidian, the next turn's prompt context includes the current note path, so path rules can apply.
+
+The profile is DSH-native: FlowText-only fields such as `search-mode`, `search`, and `imports` are not part of the schema.
 
 ## Vault discovery
 

@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Obsidian connector",
-    "description": "Adds the official Obsidian connector skills, a vault picker in the composer, and a bundled FLOWTEXT.md vault profile that tells the agent your vault's structure and workflows. The profile is sent only in conversations with a selected vault and can be edited in this plugin's settings; vault files are read and written through the obsidian_file tool. Everything stays on this machine."
+    "description": "Adds the official Obsidian connector skills, a vault picker in the composer, and a built-in vault profile that tells the agent your vault's structure and workflows. The profile is edited with a tabbed form (collections, path rules, templates, creation defaults, body, advanced) with a folder picker and a raw source mode, and is sent only in conversations with a selected vault. The active Obsidian note is read optionally. Vault files are read and written through obsidian_file; everything stays on this machine."
   }
 }

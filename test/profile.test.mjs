@@ -38,16 +38,45 @@ test('bundled default, override, and reset', async () => {
   }
 })
 
-test('the bundled profile is the shipped FLOWTEXT.md', async () => {
+test('the bundled profile uses the DSH schema', async () => {
   const file = path.join(os.tmpdir(), `dsh-obsidian-profile-probe-${process.pid}.md`)
   try {
     const store = createProfileStore({ file })
     const text = store.text()
-    assert.match(text, /^---\nflowtext-version: 1/)
+    assert.match(text, /^---\ndsh-profile-version: 1/)
     assert.ok(text.includes('卢曼卡片笔记工作流'))
     assert.ok(text.includes('Documents/I.P.A.R.A/0-收集箱'))
+    assert.equal(text.includes('search-mode'), false)
+    assert.equal(text.includes('flowtext-version'), false)
     assert.equal(store.describe().charCount, text.length)
-    assert.ok(store.describe().charCount > 3000)
+    const parsed = store.model()
+    assert.equal(parsed.error, null)
+    assert.equal(parsed.model.collections.length, 14)
+    assert.equal(parsed.model.scopes.length, 2)
+    assert.equal(parsed.model.templates.length, 5)
+    assert.equal(parsed.model.body.length, 5)
+    assert.deepEqual(store.validate(parsed.model), [])
+  } finally {
+    await fsp.rm(file, { force: true })
+  }
+})
+
+test('structured model saves and reparses', async () => {
+  const file = path.join(os.tmpdir(), `dsh-obsidian-profile-model-${process.pid}.md`)
+  try {
+    const store = createProfileStore({ file })
+    const parsed = store.model()
+    const model = parsed.model
+    model.collections[0].title = '改过的资料类型'
+    model.collections[0].aliases = ['别名一', '别名二']
+    assert.deepEqual(store.validate(model), [])
+    const saved = await store.saveModel(model)
+    assert.equal(saved.error, null)
+    assert.equal(saved.model.collections[0].title, '改过的资料类型')
+    assert.deepEqual(saved.model.collections[0].aliases, ['别名一', '别名二'])
+    const reloaded = createProfileStore({ file })
+    assert.equal(reloaded.model().model.collections[0].title, '改过的资料类型')
+    assert.equal(reloaded.describe().source, 'custom')
   } finally {
     await fsp.rm(file, { force: true })
   }

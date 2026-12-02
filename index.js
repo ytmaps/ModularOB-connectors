@@ -25,6 +25,8 @@ export const inject = ['tools']
 export function apply(ctx, config) {
   const obsidian = createObsidianService(config)
   const profile = createProfileStore()
+  // Active-note snapshots, refreshed once at the start of each turn.
+  const activeNotes = new Map()
 
   ctx.effect(() => registerObsidianFileTool(ctx, obsidian), 'obsidian-connector: vault file tool')
 
@@ -40,7 +42,16 @@ export function apply(ctx, config) {
       interpolate: false,
       // Empty when the conversation has no explicit vault choice, so sessions
       // that never use Obsidian stay untouched.
-      text: (context) => obsidian.promptText(context?.agent?.id ?? context?.scope?.id),
+      text: (context) => {
+        const sessionId = context?.agent?.id ?? context?.scope?.id
+        const base = obsidian.promptText(sessionId)
+        if (base.length === 0) return ''
+        if (!obsidian.getPreferences().activeNote) return base
+        const active = activeNotes.get(sessionId)
+        return typeof active?.path === 'string' && active.path.length > 0
+          ? `${base}\nCurrent Obsidian active note: ${active.path}`
+          : base
+      },
     }), 'obsidian-connector: vault context')
 
     // The bundled flowtext profile, injected only for a conversation that has
@@ -55,6 +66,24 @@ export function apply(ctx, config) {
         return obsidian.selectedVault(sessionId) === null ? '' : profile.text()
       },
     }), 'obsidian-connector: vault profile')
+  })
+
+  // Read the running app's active note once at the start of each turn. The
+  // prompt context above only reads this cache, so assembly stays synchronous.
+  ctx.on('agent/pre-step', async (payload, next) => {
+    const sessionId = payload?.agent?.id
+    const vault = obsidian.selectedVault(sessionId)
+    if (vault === null || !obsidian.getPreferences().activeNote) return next()
+    const cached = activeNotes.get(sessionId)
+    const failedRecently = cached?.path === null && Date.now() - cached.at < 30_000
+    if (!failedRecently && (payload.step <= 1 || cached === undefined || cached.vaultId !== vault.id)) {
+      try {
+        activeNotes.set(sessionId, { path: await obsidian.readActiveNote(vault), vaultId: vault.id, at: Date.now() })
+      } catch {
+        activeNotes.set(sessionId, { path: null, vaultId: vault.id, at: Date.now() })
+      }
+    }
+    return next()
   })
 
   ctx.inject(['webServer', 'connection'], (webCtx) => {

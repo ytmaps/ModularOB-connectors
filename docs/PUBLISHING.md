@@ -51,16 +51,16 @@ Then enable the bundle in **Plugins** and open the model menu to choose a vault.
 
 ```sh
 npm pack --cache /tmp/dsh-npm-cache --pack-destination /tmp
-git tag v0.2.0
-git push origin v0.2.0
-gh release create v0.2.0 /tmp/local-dsh-obsidian-connector-0.2.0.tgz --title v0.2.0
+git tag v0.3.0
+git push origin v0.3.0
+gh release create v0.3.0 /tmp/local-dsh-obsidian-connector-0.3.0.tgz --title v0.3.0
 ```
 
 The tarball name follows the package name. GitHub installation uses the repository, not the tarball; attach the tarball only for offline installation.
 
 ### Before making the repository public
 
-- `profile/FLOWTEXT.md` is shipped to every user. It currently contains your vault map and workflow; replace it with a generic example if you do not want that public. Users can edit it in the plugin settings after install.
+- `profile/VAULT.md` is shipped to every user. It contains your vault map and workflow; replace it with a generic example if you do not want that public. Users can edit it in the plugin settings after install.
 - The package name is `@local/dsh-obsidian-connector`. Git installation uses the repository URL, so this name is internal. Rename it before an npm release and update `package.json`, `cordis.patch.yml`, the `client.js` factory id, and the `plugins.row.config` key (`<package>#obsidian-connector`).
 - `.gitignore` excludes `node_modules/`, npm caches, tarballs, `dist/`, and `.DS_Store`. Do not commit the local `.npm-cache`.
 
@@ -72,7 +72,7 @@ npm run pack:check     # prints the exact tarball contents
 npm pack               # writes local-dsh-obsidian-connector-<version>.tgz for this scoped name
 ```
 
-The packed list must include `index.js`, `client.js`, `lib/`, `skills/` (all `SKILL.md` and `references/` files plus `skills/LICENSE`), `profile/FLOWTEXT.md`, `cordis.patch.yml`, `locale/*.json`, `icon.svg`, `README.md`, and `docs/`. Replace `profile/FLOWTEXT.md` before packing when the published default should describe a different vault.
+The packed list must include `index.js`, `client.js`, `lib/`, `skills/` (all `SKILL.md` and `references/` files plus `skills/LICENSE`), `profile/VAULT.md`, `cordis.patch.yml`, `locale/*.json`, `icon.svg`, `README.md`, and `docs/`. Replace `profile/VAULT.md` before packing when the published default should describe a different vault.
 
 ## Publish
 

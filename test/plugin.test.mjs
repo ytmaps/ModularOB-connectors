@@ -15,6 +15,7 @@ async function setup() {
   const vault = path.join(base, 'Vault')
   await fsp.mkdir(vault, { recursive: true })
   await fsp.writeFile(path.join(vault, 'Welcome.md'), '# Welcome\n\nA task.\n')
+  await fsp.mkdir(path.join(vault, 'Documents', 'Notes'), { recursive: true })
   const registryFile = path.join(base, 'obsidian.json')
   await fsp.writeFile(registryFile, JSON.stringify({ vaults: { a: { path: vault, ts: 1, open: true } }, cli: true }))
   const service = createObsidianService({}, { obsidianConfigFile: registryFile, stateFile: path.join(base, 'state.json') })
@@ -95,7 +96,23 @@ test('vault API authenticates and dispatches', async () => {
       },
     }
     const defaultFile = path.join(base, 'profile-default.md')
-    await fsp.writeFile(defaultFile, '# Bundled profile\n')
+    await fsp.writeFile(defaultFile, [
+      '---',
+      'dsh-profile-version: 1',
+      'collections:',
+      '  notes:',
+      '    title: Notes',
+      '    roots: [Notes]',
+      '    aliases: [note]',
+      '    file-types: [md]',
+      'scopes: []',
+      'templates: {}',
+      'creation: {}',
+      '---',
+      '',
+      '# Vault',
+      '',
+    ].join('\n'))
     const profile = createProfileStore({ file: path.join(base, 'profile.md'), defaultFile })
     registerVaultApi(ctx, service, { connection, profile })
     assert.equal(route.path, API_PATH)
@@ -131,15 +148,38 @@ test('vault API authenticates and dispatches', async () => {
     assert.equal((await call({ method: 'vaults' }, { host: 'evil:1', authorization: 'Bearer ok' })).status, 403)
     assert.equal((await call({ method: 'nope' })).status, 400)
 
+    const model = await call({ method: 'profile.model.get' })
+    assert.equal(model.body.value.error, null)
+    assert.equal(model.body.value.model.collections.length, 1)
+    const edited = model.body.value.model
+    edited.collections[0].title = 'Edited notes'
+    const savedModel = await call({ method: 'profile.model.save', params: { model: edited } })
+    assert.equal(savedModel.body.value.saved, true)
+    assert.equal(savedModel.body.value.model.collections[0].title, 'Edited notes')
+    const invalid = model.body.value.model
+    invalid.collections[0].roots = []
+    const rejected = await call({ method: 'profile.model.save', params: { model: invalid } })
+    assert.equal(rejected.body.value.saved, false)
+    assert.ok(rejected.body.value.errors.length > 0)
+
+    const folders = await call({ method: 'vault.folders', params: { vaultId: 'a' } })
+    assert.ok(folders.body.value.folders.includes('Documents'))
+    assert.ok(folders.body.value.folders.includes('Documents/Notes'))
+
+    const preferences = await call({ method: 'settings.get' })
+    assert.equal(preferences.body.value.activeNote, true)
+    const changed = await call({ method: 'settings.set', params: { activeNote: false } })
+    assert.equal(changed.body.value.activeNote, false)
+    assert.equal((await call({ method: 'settings.get' })).body.value.activeNote, false)
+
     const profileDefault = await call({ method: 'profile.get' })
-    assert.equal(profileDefault.body.value.source, 'default')
-    assert.match(profileDefault.body.value.text, /Bundled profile/)
+    assert.equal(profileDefault.body.value.source, 'custom')
     const saved = await call({ method: 'profile.set', params: { text: '# Edited\n' } })
     assert.equal(saved.body.value.source, 'custom')
     assert.equal((await call({ method: 'profile.get' })).body.value.text, '# Edited\n')
     const restored = await call({ method: 'profile.reset' })
     assert.equal(restored.body.value.source, 'default')
-    assert.match(restored.body.value.text, /Bundled profile/)
+    assert.match(restored.body.value.text, /dsh-profile-version: 1/)
   } finally {
     await cleanup()
   }

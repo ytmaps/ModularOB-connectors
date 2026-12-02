@@ -45,6 +45,66 @@ window.__ModuleLoader__.load({
       'profile.restored': 'Bundled default restored.',
       'profile.tooLong': 'The profile exceeds {max} characters.',
       'profile.loadFailed': 'Could not load the vault profile.',
+      'profile.chars': 'characters',
+      'profile.tab.collections': 'Collections',
+      'profile.tab.scopes': 'Path rules',
+      'profile.tab.templates': 'Templates',
+      'profile.tab.creation': 'Creation',
+      'profile.tab.body': 'Body & workflow',
+      'profile.tab.advanced': 'Advanced',
+      'profile.addCollection': 'Add collection',
+      'profile.addScope': 'Add path rule',
+      'profile.addTemplate': 'Add template',
+      'profile.addSection': 'Add section',
+      'profile.newCollection': 'New collection',
+      'profile.newScope': 'New path rule',
+      'profile.newTemplate': 'New template',
+      'profile.newSection': 'New section',
+      'profile.field.id': 'ID',
+      'profile.field.title': 'Title',
+      'profile.field.roots': 'Folders',
+      'profile.field.aliases': 'Aliases',
+      'profile.field.aliasesHelp': 'Separate aliases with commas.',
+      'profile.field.fileTypes': 'File types',
+      'profile.field.dateSource': 'Date source',
+      'profile.field.dateFormat': 'Date format',
+      'profile.field.dateProperty': 'Date property',
+      'profile.field.paths': 'Paths',
+      'profile.field.rules': 'Rules',
+      'profile.field.templatePath': 'Template path',
+      'profile.field.collection': 'Collection',
+      'profile.field.collectionNone': 'None',
+      'profile.field.defaultFolder': 'Default new-note folder',
+      'profile.field.imageFolder': 'Image/attachment folder',
+      'profile.field.defaultTemplate': 'Default template',
+      'profile.field.scope': 'Path rule',
+      'profile.field.heading': 'Section heading',
+      'profile.date.none': 'Not used',
+      'profile.date.filename': 'File name',
+      'profile.date.frontmatter': 'Property',
+      'profile.date.mtime': 'Modified time',
+      'profile.selectFolder': 'Choose',
+      'profile.vaultRoot': '/ (vault root)',
+      'profile.folderTitle': 'Choose a folder',
+      'profile.folderSearch': 'Search folders…',
+      'profile.folderEmpty': 'No matching folder.',
+      'profile.pickVaultFirst': 'Choose a validation vault first.',
+      'profile.validationVault': 'Validation vault',
+      'profile.validationVaultNone': 'No validation vault (syntax only)',
+      'profile.activeNote': 'Read the active note',
+      'profile.activeNoteFailed': 'Could not save the active-note setting.',
+      'profile.sourceMode': 'Source',
+      'profile.formMode': 'Form',
+      'profile.sourceHint': 'Source mode edits the saved profile exactly. Switching back to the form reparses it.',
+      'profile.sourceSaved': 'Source saved.',
+      'profile.parseError': 'Could not parse the current profile:',
+      'profile.unsaved': 'Unsaved changes',
+      'profile.discardConfirm': 'Discard unsaved changes?',
+      'profile.deleteConfirm': 'Delete “{name}”?',
+      'profile.addPath': 'Add path',
+      'profile.addRule': 'Add rule',
+      'profile.remove': 'Remove',
+      'profile.advancedHint': 'Unknown fields and parser warnings appear here. Use Source for the raw profile.',
     }
 
     const zh = {
@@ -76,6 +136,66 @@ window.__ModuleLoader__.load({
       'profile.restored': '已恢复内置默认。',
       'profile.tooLong': '仓库说明超过 {max} 个字符。',
       'profile.loadFailed': '无法加载仓库说明。',
+      'profile.chars': '字符',
+      'profile.tab.collections': '资料类型',
+      'profile.tab.scopes': '路径规则',
+      'profile.tab.templates': '模板',
+      'profile.tab.creation': '创建默认',
+      'profile.tab.body': '正文 / 工作流',
+      'profile.tab.advanced': '高级',
+      'profile.addCollection': '添加资料类型',
+      'profile.addScope': '添加路径规则',
+      'profile.addTemplate': '添加模板',
+      'profile.addSection': '添加章节',
+      'profile.newCollection': '新资料类型',
+      'profile.newScope': '新路径规则',
+      'profile.newTemplate': '新模板',
+      'profile.newSection': '新章节',
+      'profile.field.id': 'ID',
+      'profile.field.title': '标题',
+      'profile.field.roots': '目录',
+      'profile.field.aliases': '别名',
+      'profile.field.aliasesHelp': '多个别名用逗号分隔。',
+      'profile.field.fileTypes': '文件类型',
+      'profile.field.dateSource': '日期来源',
+      'profile.field.dateFormat': '日期格式',
+      'profile.field.dateProperty': '日期属性',
+      'profile.field.paths': '路径',
+      'profile.field.rules': '规则',
+      'profile.field.templatePath': '模板路径',
+      'profile.field.collection': '所属资料类型',
+      'profile.field.collectionNone': '不关联',
+      'profile.field.defaultFolder': '默认新建目录',
+      'profile.field.imageFolder': '图片/附件目录',
+      'profile.field.defaultTemplate': '默认模板',
+      'profile.field.scope': '路径规则',
+      'profile.field.heading': '章节标题',
+      'profile.date.none': '不使用',
+      'profile.date.filename': '文件名',
+      'profile.date.frontmatter': '属性',
+      'profile.date.mtime': '修改时间',
+      'profile.selectFolder': '选择',
+      'profile.vaultRoot': '/（仓库根目录）',
+      'profile.folderTitle': '选择文件夹',
+      'profile.folderSearch': '搜索文件夹…',
+      'profile.folderEmpty': '没有匹配的文件夹。',
+      'profile.pickVaultFirst': '请先选择“用于选择路径的仓库”。',
+      'profile.validationVault': '用于选择路径的仓库',
+      'profile.validationVaultNone': '未选择仓库（仅语法校验）',
+      'profile.activeNote': '读取当前活动笔记',
+      'profile.activeNoteFailed': '无法保存活动笔记设置。',
+      'profile.sourceMode': '源码',
+      'profile.formMode': '表单',
+      'profile.sourceHint': '源码模式直接编辑已保存的 profile；切回表单会重新解析。',
+      'profile.sourceSaved': '源码已保存。',
+      'profile.parseError': '无法解析当前 profile：',
+      'profile.unsaved': '有未保存修改',
+      'profile.discardConfirm': '放弃未保存的修改？',
+      'profile.deleteConfirm': '确定删除“{name}”？',
+      'profile.addPath': '添加路径',
+      'profile.addRule': '添加规则',
+      'profile.remove': '删除',
+      'profile.advancedHint': '这里显示未识别字段和解析警告；原始 profile 请用“源码”。',
     }
 
     const CSS = `
@@ -118,6 +238,54 @@ window.__ModuleLoader__.load({
 .dsoc-btn:disabled { opacity:.55; cursor:default; }
 .dsoc-btn--primary { border-color:var(--dsw-alias-brand-primary); color:var(--dsw-alias-brand-primary); background:transparent; }
 .dsoc-cfg-summary { color:var(--dsw-alias-label-secondary); font-size:12px; }
+
+.dsoc-settings { display:flex; flex-direction:column; gap:10px; }
+.dsoc-sticky { position:sticky; top:0; z-index:3; display:flex; flex-direction:column; gap:8px; background:var(--dsw-alias-bg-base); padding:2px 0 0; }
+.dsoc-sticky .dsoc-tabs { background:var(--dsw-alias-bg-base); }
+.dsoc-settings-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.dsoc-settings-toolbar .dsoc-muted { flex:1 1 auto; min-width:100px; }
+.dsoc-tabs { display:flex; flex-wrap:wrap; gap:2px; border-bottom:1px solid var(--dsw-alias-border-l1); }
+.dsoc-tab { border:0; border-bottom:2px solid transparent; background:transparent; color:var(--dsw-alias-label-secondary); font:inherit; font-size:12px; padding:8px 10px; cursor:pointer; }
+.dsoc-tab--active { color:var(--dsw-alias-label-primary); border-bottom-color:var(--dsw-alias-brand-primary); }
+.dsoc-settings-content { display:flex; flex-direction:column; gap:10px; }
+.dsoc-card { display:flex; flex-direction:column; gap:8px; min-width:0; padding:10px; border:1px solid var(--dsw-alias-border-l1); border-radius:8px; background:color-mix(in srgb, var(--dsw-alias-bg-base) 95%, var(--dsw-alias-label-primary) 5%); }
+.dsoc-card-grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; align-items:start; }
+.dsoc-card-list { display:flex; flex-direction:column; gap:10px; }
+.dsoc-btn { white-space:nowrap; }
+.dsoc-btn--small { flex:0 0 auto; min-width:48px; padding:0 8px; }
+.dsoc-card-head { display:flex; align-items:center; gap:8px; }
+.dsoc-card-title { flex:1 1 auto; min-width:0; font-size:12px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dsoc-field { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.dsoc-field-label { font-size:11px; color:var(--dsw-alias-label-secondary); }
+.dsoc-field-help { margin:0; font-size:11px; color:var(--dsw-alias-label-secondary); }
+.dsoc-input, .dsoc-textarea, .dsoc-select { box-sizing:border-box; width:100%; min-width:0; padding:6px 8px; border-radius:6px; border:1px solid var(--dsw-alias-border-l1); background:var(--dsw-alias-bg-base); color:var(--dsw-alias-label-primary); font:inherit; font-size:12px; }
+.dsoc-input, .dsoc-select { height:30px; }
+.dsoc-textarea { min-height:70px; resize:vertical; }
+.dsoc-textarea--rule { min-height:52px; }
+.dsoc-textarea--body { min-height:140px; font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; line-height:1.55; }
+.dsoc-textarea--source { min-height:420px; font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; line-height:1.55; }
+.dsoc-input:focus-visible, .dsoc-textarea:focus-visible, .dsoc-select:focus-visible { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:-1px; }
+.dsoc-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.dsoc-row-line { display:flex; align-items:center; gap:6px; min-width:0; }
+.dsoc-row-line .dsoc-input, .dsoc-row-line .dsoc-textarea { flex:1 1 auto; }
+.dsoc-row-line--top { align-items:flex-start; }
+.dsoc-checkbox-row { display:flex; flex-wrap:wrap; gap:8px; }
+.dsoc-check { display:inline-flex; align-items:center; gap:4px; font-size:12px; color:var(--dsw-alias-label-primary); }
+.dsoc-check--inline { flex:0 0 auto; }
+.dsoc-add { align-self:flex-start; border:1px dashed var(--dsw-alias-border-l2); border-radius:6px; background:transparent; color:var(--dsw-alias-label-secondary); font:inherit; font-size:12px; padding:6px 10px; cursor:pointer; }
+.dsoc-add:hover { background:var(--dsw-alias-bg-layer-2); }
+.dsoc-notice { margin:0; padding:6px 8px; border-radius:6px; font-size:12px; border:1px solid var(--dsw-alias-border-l1); }
+.dsoc-notice--error { border-color:var(--dsw-alias-state-error-primary); color:var(--dsw-alias-state-error-primary); }
+.dsoc-notice--success { border-color:var(--dsw-alias-state-success-primary); color:var(--dsw-alias-state-success-primary); }
+.dsoc-modal { position:fixed; inset:0; z-index:1300; display:flex; align-items:center; justify-content:center; background:color-mix(in srgb, var(--dsw-alias-label-primary) 20%, transparent); }
+.dsoc-modal-card { display:flex; flex-direction:column; gap:8px; width:min(520px, 90vw); max-height:70vh; padding:12px; border-radius:10px; border:1px solid var(--dsw-alias-border-l1); background:var(--dsw-alias-bg-overlay); box-shadow:var(--dsw-elevation-prominent, 0 10px 30px rgba(0,0,0,.25)); }
+.dsoc-modal-list { display:flex; flex-direction:column; gap:2px; overflow:auto; }
+.dsoc-modal-item { text-align:left; border:0; border-radius:6px; background:transparent; color:var(--dsw-alias-label-primary); font:inherit; font-size:12px; padding:7px 8px; cursor:pointer; }
+.dsoc-modal-item:hover { background:var(--dsw-alias-bg-layer-2); }
+.dsoc-select--compact { width:auto; max-width:220px; }
+@media (max-width: 1000px) { .dsoc-card-grid { grid-template-columns:1fr; } }
+@media (max-width: 640px) { .dsoc-grid { grid-template-columns:1fr; } }
+
 `
 
     // Per-session vault selection shared by the menu row and the model label.
@@ -454,28 +622,241 @@ window.__ModuleLoader__.load({
       return h('span', { className: 'dsoc-model' }, children)
     }
 
+    const FILE_TYPE_OPTIONS = ['md', 'canvas', 'base', 'pdf', 'docx', 'xlsx', 'pptx', 'doc', 'xls', 'ppt', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg']
+    const TABS = ['collections', 'scopes', 'templates', 'creation', 'body', 'advanced']
+
+    function cloneModel(model) {
+      return JSON.parse(JSON.stringify(model))
+    }
+
+    function Field({ label, help, children }) {
+      return h('label', { className: 'dsoc-field' }, [
+        h('span', { key: 'label', className: 'dsoc-field-label' }, label),
+        ...Array.isArray(children) ? children : [children],
+        help ? h('span', { key: 'help', className: 'dsoc-field-help' }, help) : null,
+      ])
+    }
+
+    function TextField({ label, value, onChange, placeholder, help }) {
+      return h(Field, { label, help }, h('input', {
+        className: 'dsoc-input',
+        value: value ?? '',
+        placeholder: placeholder ?? '',
+        onChange: event => onChange(event.target.value),
+      }))
+    }
+
+    function SelectField({ label, value, onChange, options }) {
+      return h(Field, { label }, h('select', {
+        className: 'dsoc-select',
+        value: value ?? '',
+        onChange: event => onChange(event.target.value),
+      }, options.map(option => h('option', { key: option.value, value: option.value }, option.label))))
+    }
+
+    function SinglePathField({ t, label, value, onChange, onPick }) {
+      return h(Field, { label }, h('div', { className: 'dsoc-row-line' }, [
+        h('input', {
+          key: 'input',
+          className: 'dsoc-input',
+          value: value ?? '',
+          placeholder: 'Documents/...',
+          onChange: event => onChange(event.target.value),
+        }),
+        h('button', {
+          key: 'pick',
+          type: 'button',
+          className: 'dsoc-btn dsoc-btn--small',
+          onClick: () => onPick(path => onChange(path)),
+        }, t('profile.selectFolder')),
+      ]))
+    }
+
+    function PathRows({ t, label, values, onChange, onPick, placeholder, allowGlob }) {
+      const list = Array.isArray(values) ? values : []
+      const setAt = (index, value) => {
+        const next = [...list]
+        next[index] = value
+        onChange(next)
+      }
+      return h('div', { className: 'dsoc-field' }, [
+        h('span', { key: 'label', className: 'dsoc-field-label' }, label),
+        ...list.map((value, index) => h('div', { key: `path-${index}`, className: 'dsoc-row-line' }, [
+          h('input', {
+            key: 'input',
+            className: 'dsoc-input',
+            value,
+            placeholder: placeholder ?? (allowGlob ? 'Documents/**' : 'Documents/...'),
+            onChange: event => setAt(index, event.target.value),
+          }),
+          h('button', {
+            key: 'pick',
+            type: 'button',
+            className: 'dsoc-btn dsoc-btn--small',
+            onClick: () => onPick(path => setAt(index, allowGlob ? (path.length === 0 ? '**' : `${path}/**`) : path)),
+          }, t('profile.selectFolder')),
+          h('button', {
+            key: 'remove',
+            type: 'button',
+            className: 'dsoc-btn dsoc-btn--small',
+            title: t('profile.remove'),
+            onClick: () => onChange(list.filter((_, item) => item !== index)),
+          }, '−'),
+        ])),
+        h('button', {
+          key: 'add',
+          type: 'button',
+          className: 'dsoc-add',
+          onClick: () => onChange([...list, '']),
+        }, `+ ${t('profile.addPath')}`),
+      ])
+    }
+
+    function RuleRows({ t, values, onChange }) {
+      const list = Array.isArray(values) ? values : []
+      const setAt = (index, value) => {
+        const next = [...list]
+        next[index] = value
+        onChange(next)
+      }
+      return h('div', { className: 'dsoc-field' }, [
+        h('span', { key: 'label', className: 'dsoc-field-label' }, t('profile.field.rules')),
+        ...list.map((value, index) => h('div', { key: `rule-${index}`, className: 'dsoc-row-line dsoc-row-line--top' }, [
+          h('textarea', {
+            key: 'input',
+            className: 'dsoc-textarea dsoc-textarea--rule',
+            value,
+            rows: 2,
+            onChange: event => setAt(index, event.target.value),
+          }),
+          h('button', {
+            key: 'remove',
+            type: 'button',
+            className: 'dsoc-btn dsoc-btn--small',
+            title: t('profile.remove'),
+            onClick: () => onChange(list.filter((_, item) => item !== index)),
+          }, '−'),
+        ])),
+        h('button', {
+          key: 'add',
+          type: 'button',
+          className: 'dsoc-add',
+          onClick: () => onChange([...list, '']),
+        }, `+ ${t('profile.addRule')}`),
+      ])
+    }
+
+    function FileTypeChecks({ t, values, onChange }) {
+      const list = Array.isArray(values) ? values : []
+      return h('div', { className: 'dsoc-field' }, [
+        h('span', { key: 'label', className: 'dsoc-field-label' }, t('profile.field.fileTypes')),
+        h('div', { key: 'checks', className: 'dsoc-checkbox-row' }, FILE_TYPE_OPTIONS.map(type => h('label', { key: type, className: 'dsoc-check' }, [
+          h('input', {
+            type: 'checkbox',
+            checked: list.includes(type),
+            onChange: () => onChange(list.includes(type) ? list.filter(item => item !== type) : [...list, type]),
+          }),
+          type,
+        ]))),
+      ])
+    }
+
+    function Card({ title, onRemove, children }) {
+      return h('section', { className: 'dsoc-card' }, [
+        h('header', { key: 'head', className: 'dsoc-card-head' }, [
+          h('span', { key: 'title', className: 'dsoc-card-title' }, title),
+          onRemove ? h('button', {
+            key: 'remove',
+            type: 'button',
+            className: 'dsoc-btn dsoc-btn--small',
+            onClick: onRemove,
+          }, '−') : null,
+        ]),
+        ...Array.isArray(children) ? children : [children],
+      ])
+    }
+
+    function FolderPickerModal({ t, picker, onChoose, onClose }) {
+      const [query, setQuery] = useState('')
+      const folders = picker.folders ?? []
+      const filtered = query.trim().length === 0
+        ? folders
+        : folders.filter(folder => folder.toLowerCase().includes(query.trim().toLowerCase()))
+      return h('div', { className: 'dsoc-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('profile.selectFolder') }, [
+        h('div', { key: 'card', className: 'dsoc-modal-card' }, [
+          h('div', { key: 'head', className: 'dsoc-card-head' }, [
+            h('span', { key: 'title', className: 'dsoc-card-title' }, t('profile.folderTitle')),
+            h('button', { key: 'close', type: 'button', className: 'dsoc-btn dsoc-btn--small', onClick: onClose }, t('profile.cancel')),
+          ]),
+          h('input', {
+            key: 'search',
+            className: 'dsoc-input',
+            value: query,
+            placeholder: t('profile.folderSearch'),
+            'aria-label': t('profile.folderSearch'),
+            onChange: event => setQuery(event.target.value),
+          }),
+          picker.loading
+            ? h('div', { key: 'loading', className: 'dsoc-muted' }, t('profile.loading'))
+            : h('div', { key: 'list', className: 'dsoc-modal-list' }, [
+              h('button', {
+                key: 'root',
+                type: 'button',
+                className: 'dsoc-modal-item',
+                onClick: () => onChoose(''),
+              }, t('profile.vaultRoot')),
+              ...filtered.map(folder => h('button', {
+                key: folder,
+                type: 'button',
+                className: 'dsoc-modal-item',
+                onClick: () => onChoose(folder),
+              }, folder)),
+              filtered.length === 0 ? h('div', { key: 'empty', className: 'dsoc-muted' }, t('profile.folderEmpty')) : null,
+            ]),
+        ]),
+      ])
+    }
+
     function ProfileSettings(props) {
       const { view = 'page', t } = props
       const [phase, setPhase] = useState('loading')
-      const [text, setText] = useState('')
-      const [meta, setMeta] = useState(null)
+      const [payload, setPayload] = useState(null)
+      const [draft, setDraft] = useState(null)
+      const [tab, setTab] = useState('collections')
       const [notice, setNotice] = useState(null)
-      const [pending, setPending] = useState('')
-      const [confirmReset, setConfirmReset] = useState(false)
+      const [pending, setPending] = useState(false)
+      const [dirty, setDirty] = useState(false)
+      const [sourceMode, setSourceMode] = useState(false)
+      const [sourceText, setSourceText] = useState('')
+      const [settings, setSettings] = useState({ activeNote: true })
+      const [vaults, setVaults] = useState([])
+      const [validationVaultId, setValidationVaultId] = useState('')
+      const [picker, setPicker] = useState(null)
       const alive = useRef(true)
 
       const load = () => {
         setPhase('loading')
-        return callApi('profile.get')
-          .then((value) => {
+        return Promise.all([
+          callApi('profile.model.get'),
+          callApi('settings.get'),
+          callApi('vaults', { sessionId: '' }),
+        ])
+          .then(([profileValue, settingsValue, vaultValue]) => {
             if (!alive.current) return
-            setText(typeof value.text === 'string' ? value.text : '')
-            setMeta(value)
+            setPayload(profileValue)
+            setDraft(profileValue.model === null ? null : cloneModel(profileValue.model))
+            setSettings(settingsValue)
+            const list = Array.isArray(vaultValue.vaults) ? vaultValue.vaults : []
+            setVaults(list)
+            const first = list.find(vault => vault.exists) ?? list[0]
+            setValidationVaultId(first?.id ?? '')
+            if (profileValue.error !== null && profileValue.error !== undefined) {
+              setSourceMode(true)
+              setSourceText(profileValue.text ?? '')
+            }
             setPhase('ready')
           })
-          .catch(() => {
-            if (alive.current) setPhase('error')
-          })
+          .catch(() => { if (alive.current) setPhase('error') })
       }
 
       useEffect(() => {
@@ -485,96 +866,437 @@ window.__ModuleLoader__.load({
       }, [])
 
       if (view === 'summary') {
-        const source = meta?.source === 'custom' ? t('profile.custom') : t('profile.bundled')
-        return h('span', { className: 'dsoc-cfg-summary' }, meta === null
+        return h('span', { className: 'dsoc-cfg-summary' }, payload === null
           ? t('profile.loading')
-          : t('profile.summary', { source, count: meta.charCount }))
+          : t('profile.summary', {
+            source: payload.source === 'custom' ? t('profile.custom') : t('profile.bundled'),
+            count: payload.charCount,
+          }))
       }
 
       if (phase === 'loading') return h('div', { className: 'dsoc-note' }, t('profile.loading'))
       if (phase === 'error') {
-        return h('div', { className: 'dsoc-cfg' }, [
-          h('p', { key: 'msg', className: 'dsoc-cfg-notice dsoc-cfg-notice--error' }, t('profile.loadFailed')),
+        return h('div', { className: 'dsoc-settings' }, [
+          h('p', { key: 'msg', className: 'dsoc-notice dsoc-notice--error' }, t('profile.loadFailed')),
           h('button', { key: 'retry', type: 'button', className: 'dsoc-btn', onClick: () => void load() }, t('action.retry')),
         ])
       }
 
-      const max = meta?.maxChars ?? 64000
-      const tooLong = text.length > max
-      const source = meta?.source === 'custom' ? t('profile.custom') : t('profile.bundled')
+      const update = (mutator) => {
+        setDraft(previous => {
+          if (previous === null) return previous
+          const next = cloneModel(previous)
+          mutator(next)
+          return next
+        })
+        setDirty(true)
+        setNotice(null)
+      }
+
+      const openPicker = (apply) => {
+        if (validationVaultId.length === 0) {
+          setNotice({ kind: 'error', text: t('profile.pickVaultFirst') })
+          return
+        }
+        setPicker({ folders: null, loading: true, apply })
+        callApi('vault.folders', { vaultId: validationVaultId })
+          .then(value => {
+            if (!alive.current) return
+            setPicker(previous => previous === null ? previous : ({ ...previous, folders: value.folders ?? [], loading: false }))
+          })
+          .catch(error => {
+            if (!alive.current) return
+            setPicker(null)
+            setNotice({ kind: 'error', text: error instanceof Error ? error.message : t('profile.loadFailed') })
+          })
+      }
 
       const save = () => {
-        setPending('save')
+        if (draft === null) return
+        setPending(true)
         setNotice(null)
-        callApi('profile.set', { text })
-          .then((value) => {
+        callApi('profile.model.save', { model: draft })
+          .then(value => {
             if (!alive.current) return
-            setMeta(value)
+            if (value.saved === false) {
+              setNotice({ kind: 'error', text: (value.errors ?? []).join('；') || t('profile.saveFailed') })
+              return
+            }
+            setPayload(value)
+            setDraft(value.model === null ? null : cloneModel(value.model))
+            setDirty(false)
             setNotice({ kind: 'success', text: t('profile.saved') })
           })
-          .catch((error) => {
+          .catch(error => {
             if (!alive.current) return
             setNotice({ kind: 'error', text: error instanceof Error && error.message.length > 0 ? error.message : t('profile.saveFailed') })
           })
-          .finally(() => { if (alive.current) setPending('') })
+          .finally(() => { if (alive.current) setPending(false) })
       }
 
-      const reset = () => {
-        setPending('reset')
+      const saveSource = () => {
+        setPending(true)
         setNotice(null)
-        callApi('profile.reset')
-          .then((value) => {
+        callApi('profile.set', { text: sourceText })
+          .then(() => callApi('profile.model.get'))
+          .then(value => {
             if (!alive.current) return
-            setText(typeof value.text === 'string' ? value.text : '')
-            setMeta(value)
-            setConfirmReset(false)
-            setNotice({ kind: 'success', text: t('profile.restored') })
+            setPayload(value)
+            setDraft(value.model === null ? null : cloneModel(value.model))
+            setDirty(false)
+            setNotice({ kind: 'success', text: t('profile.sourceSaved') })
           })
-          .catch((error) => {
+          .catch(error => {
             if (!alive.current) return
             setNotice({ kind: 'error', text: error instanceof Error && error.message.length > 0 ? error.message : t('profile.saveFailed') })
           })
-          .finally(() => { if (alive.current) setPending('') })
+          .finally(() => { if (alive.current) setPending(false) })
       }
 
-      return h('div', { className: 'dsoc-cfg' }, [
-        h('p', { key: 'hint', className: 'dsoc-cfg-hint' }, t('profile.hint')),
-        h('textarea', {
-          key: 'text',
-          className: 'dsoc-cfg-text',
-          value: text,
-          spellCheck: false,
-          'aria-label': t('profile.summary', { source, count: text.length }),
-          onChange: (event) => {
-            setText(event.target.value)
-            setNotice(null)
-          },
-        }),
-        meta?.warning ? h('p', { key: 'warning', className: 'dsoc-cfg-notice' }, meta.warning) : null,
-        tooLong ? h('p', { key: 'long', className: 'dsoc-cfg-notice dsoc-cfg-notice--error' }, t('profile.tooLong', { max })) : null,
-        notice !== null ? h('p', { key: 'notice', className: `dsoc-cfg-notice dsoc-cfg-notice--${notice.kind}` }, notice.text) : null,
-        confirmReset ? h('div', { key: 'confirm', className: 'dsoc-cfg-confirm' }, [
-          h('span', { key: 'q', className: 'dsoc-cfg-hint' }, t('profile.resetConfirm')),
-          h('button', { key: 'yes', type: 'button', className: 'dsoc-btn', disabled: Boolean(pending), onClick: reset }, t('profile.restore')),
-          h('button', { key: 'no', type: 'button', className: 'dsoc-btn', onClick: () => setConfirmReset(false) }, t('profile.cancel')),
-        ]) : null,
-        h('div', { key: 'foot', className: 'dsoc-cfg-foot' }, [
-          h('span', { key: 'meta', className: 'dsoc-cfg-meta' }, `${source} · ${text.length} / ${max}`),
-          confirmReset ? null : h('button', {
-            key: 'reset',
-            type: 'button',
-            className: 'dsoc-btn',
-            disabled: Boolean(pending),
-            onClick: () => setConfirmReset(true),
-          }, t('profile.reset')),
-          h('button', {
-            key: 'save',
-            type: 'button',
-            className: 'dsoc-btn dsoc-btn--primary',
-            disabled: Boolean(pending) || tooLong,
-            onClick: save,
-          }, t('profile.save')),
+      const toggleActiveNote = (enabled) => {
+        const previous = settings.activeNote
+        setSettings(value => ({ ...value, activeNote: enabled }))
+        callApi('settings.set', { activeNote: enabled }).catch(() => {
+          setSettings(value => ({ ...value, activeNote: previous }))
+          setNotice({ kind: 'error', text: t('profile.activeNoteFailed') })
+        })
+      }
+
+      const enterSource = () => {
+        if (dirty && !window.confirm(t('profile.discardConfirm'))) return
+        setDirty(false)
+        setSourceMode(true)
+        setSourceText(payload?.text ?? '')
+        setNotice(null)
+      }
+
+      const exitSource = () => {
+        if (dirty && !window.confirm(t('profile.discardConfirm'))) return
+        void load()
+        setSourceMode(false)
+        setNotice(null)
+      }
+
+      const resetDefault = () => {
+        if (!window.confirm(t('profile.resetConfirm'))) return
+        setPending(true)
+        callApi('profile.reset')
+          .then(() => { setSourceMode(false); return load() })
+          .then(() => { if (alive.current) setNotice({ kind: 'success', text: t('profile.restored') }) })
+          .catch(() => { if (alive.current) setNotice({ kind: 'error', text: t('profile.saveFailed') }) })
+          .finally(() => { if (alive.current) setPending(false) })
+      }
+
+      const toolbar = h('div', { key: 'toolbar', className: 'dsoc-settings-toolbar' }, [
+        h('span', { key: 'count', className: 'dsoc-muted' }, `${payload?.charCount ?? 0} / ${payload?.maxChars ?? 64000} ${t('profile.chars')}`),
+        h('label', { key: 'active', className: 'dsoc-check dsoc-check--inline' }, [
+          h('input', {
+            type: 'checkbox',
+            checked: settings.activeNote !== false,
+            onChange: event => toggleActiveNote(event.target.checked),
+          }),
+          t('profile.activeNote'),
         ]),
+        h('select', {
+          key: 'vault',
+          className: 'dsoc-select dsoc-select--compact',
+          value: validationVaultId,
+          'aria-label': t('profile.validationVault'),
+          onChange: event => setValidationVaultId(event.target.value),
+        }, [
+          h('option', { key: 'none', value: '' }, t('profile.validationVaultNone')),
+          ...vaults.filter(vault => vault.exists).map(vault => h('option', { key: vault.id, value: vault.id }, vault.label ?? vault.path)),
+        ]),
+        dirty ? h('span', { key: 'dirty', className: 'dsoc-muted' }, t('profile.unsaved')) : null,
+        h('button', { key: 'source', type: 'button', className: 'dsoc-btn', onClick: sourceMode ? exitSource : enterSource }, sourceMode ? t('profile.formMode') : t('profile.sourceMode')),
+        h('button', { key: 'reset', type: 'button', className: 'dsoc-btn', disabled: Boolean(pending), onClick: resetDefault }, t('profile.reset')),
+        h('button', { key: 'save', type: 'button', className: 'dsoc-btn dsoc-btn--primary', disabled: Boolean(pending) || (!sourceMode && draft === null), onClick: sourceMode ? saveSource : save }, t('profile.save')),
+      ])
+
+      if (sourceMode) {
+        return h('div', { className: 'dsoc-settings' }, [
+          h('div', { key: 'sticky', className: 'dsoc-sticky' }, toolbar),
+          payload?.error ? h('p', { key: 'parse', className: 'dsoc-notice dsoc-notice--error' }, `${t('profile.parseError')} ${payload.error}`) : null,
+          notice !== null ? h('p', { key: 'notice', className: `dsoc-notice dsoc-notice--${notice.kind}` }, notice.text) : null,
+          h('p', { key: 'hint', className: 'dsoc-field-help' }, t('profile.sourceHint')),
+          h('textarea', {
+            key: 'source',
+            className: 'dsoc-textarea dsoc-textarea--source',
+            value: sourceText,
+            spellCheck: false,
+            onChange: event => { setSourceText(event.target.value); setDirty(true) },
+          }),
+        ])
+      }
+
+      if (draft === null) {
+        return h('div', { className: 'dsoc-settings' }, [
+          h('div', { key: 'sticky', className: 'dsoc-sticky' }, toolbar),
+          h('p', { key: 'msg', className: 'dsoc-notice dsoc-notice--error' }, t('profile.parseError')),
+        ])
+      }
+
+      const tabButtons = h('div', { key: 'tabs', className: 'dsoc-tabs', role: 'tablist' }, TABS.map(name => h('button', {
+        key: name,
+        type: 'button',
+        role: 'tab',
+        'aria-selected': tab === name ? 'true' : 'false',
+        className: `dsoc-tab${tab === name ? ' dsoc-tab--active' : ''}`,
+        onClick: () => setTab(name),
+      }, t(`profile.tab.${name}`))))
+
+      const collectionCards = draft.collections.map((collection, index) => h(Card, {
+        key: `collection-${index}`,
+        title: collection.title || collection.id || t('profile.newCollection'),
+        onRemove: () => {
+          if (!window.confirm(t('profile.deleteConfirm', { name: collection.title || collection.id }))) return
+          update(next => { next.collections.splice(index, 1) })
+        },
+      }, [
+        h('div', { key: 'grid', className: 'dsoc-grid' }, [
+          h(TextField, { key: 'id', label: t('profile.field.id'), value: collection.id, onChange: value => update(next => { next.collections[index].id = value }) }),
+          h(TextField, { key: 'title', label: t('profile.field.title'), value: collection.title, onChange: value => update(next => { next.collections[index].title = value }) }),
+        ]),
+        h(PathRows, {
+          key: 'roots',
+          t,
+          label: t('profile.field.roots'),
+          values: collection.roots,
+          onChange: values => update(next => { next.collections[index].roots = values }),
+          onPick: openPicker,
+        }),
+        h(TextField, {
+          key: 'aliases',
+          label: t('profile.field.aliases'),
+          value: (collection.aliases ?? []).join(', '),
+          placeholder: '日记, 日志, 每日笔记',
+          help: t('profile.field.aliasesHelp'),
+          onChange: value => update(next => { next.collections[index].aliases = value.split(/[,，]/).map(item => item.trim()).filter(Boolean) }),
+        }),
+        h(FileTypeChecks, {
+          key: 'types',
+          t,
+          values: collection.fileTypes,
+          onChange: values => update(next => { next.collections[index].fileTypes = values }),
+        }),
+        h(SelectField, {
+          key: 'date-source',
+          label: t('profile.field.dateSource'),
+          value: collection.date?.source ?? '',
+          onChange: value => update(next => { next.collections[index].date.source = value }),
+          options: [
+            { value: '', label: t('profile.date.none') },
+            { value: 'filename', label: t('profile.date.filename') },
+            { value: 'frontmatter', label: t('profile.date.frontmatter') },
+            { value: 'mtime', label: t('profile.date.mtime') },
+          ],
+        }),
+        collection.date?.source === 'filename' || collection.date?.source === 'frontmatter'
+          ? h(TextField, {
+            key: 'date-format',
+            label: t('profile.field.dateFormat'),
+            value: collection.date.format,
+            placeholder: 'YYYY-MM-DD',
+            onChange: value => update(next => { next.collections[index].date.format = value }),
+          })
+          : null,
+        collection.date?.source === 'frontmatter'
+          ? h(TextField, {
+            key: 'date-property',
+            label: t('profile.field.dateProperty'),
+            value: collection.date.property,
+            placeholder: 'data',
+            onChange: value => update(next => { next.collections[index].date.property = value }),
+          })
+          : null,
+      ]))
+
+      const scopeCards = draft.scopes.map((scope, index) => h(Card, {
+        key: `scope-${index}`,
+        title: `${t('profile.field.scope')} ${index + 1}`,
+        onRemove: () => {
+          if (!window.confirm(t('profile.deleteConfirm', { name: `${t('profile.field.scope')} ${index + 1}` }))) return
+          update(next => { next.scopes.splice(index, 1) })
+        },
+      }, [
+        h(PathRows, {
+          key: 'paths',
+          t,
+          label: t('profile.field.paths'),
+          values: scope.paths,
+          allowGlob: true,
+          placeholder: 'Documents/Dailynote/**',
+          onChange: values => update(next => { next.scopes[index].paths = values }),
+          onPick: openPicker,
+        }),
+        h(RuleRows, {
+          key: 'rules',
+          t,
+          values: scope.rules,
+          onChange: values => update(next => { next.scopes[index].rules = values }),
+        }),
+      ]))
+
+      const templateCards = draft.templates.map((template, index) => h(Card, {
+        key: `template-${index}`,
+        title: template.title || template.id || t('profile.newTemplate'),
+        onRemove: () => {
+          if (!window.confirm(t('profile.deleteConfirm', { name: template.title || template.id }))) return
+          update(next => { next.templates.splice(index, 1) })
+        },
+      }, [
+        h('div', { key: 'grid', className: 'dsoc-grid' }, [
+          h(TextField, { key: 'id', label: t('profile.field.id'), value: template.id, onChange: value => update(next => { next.templates[index].id = value }) }),
+          h(TextField, { key: 'title', label: t('profile.field.title'), value: template.title, onChange: value => update(next => { next.templates[index].title = value }) }),
+        ]),
+        h(SinglePathField, {
+          key: 'path',
+          t,
+          label: t('profile.field.templatePath'),
+          value: template.path,
+          onChange: value => update(next => { next.templates[index].path = value }),
+          onPick: openPicker,
+        }),
+        h(TextField, {
+          key: 'aliases',
+          label: t('profile.field.aliases'),
+          value: (template.aliases ?? []).join(', '),
+          onChange: value => update(next => { next.templates[index].aliases = value.split(/[,，]/).map(item => item.trim()).filter(Boolean) }),
+        }),
+        h(SelectField, {
+          key: 'collection',
+          label: t('profile.field.collection'),
+          value: template.collection,
+          onChange: value => update(next => { next.templates[index].collection = value }),
+          options: [
+            { value: '', label: t('profile.field.collectionNone') },
+            ...draft.collections.map(collection => ({ value: collection.id, label: collection.title || collection.id })),
+          ],
+        }),
+      ]))
+
+      const creation = draft.creation ?? {}
+      const creationForm = h('div', { className: 'dsoc-grid' }, [
+        h(SinglePathField, {
+          key: 'default-folder',
+          t,
+          label: t('profile.field.defaultFolder'),
+          value: creation.defaultFolder,
+          onChange: value => update(next => { next.creation.defaultFolder = value }),
+          onPick: openPicker,
+        }),
+        h(SinglePathField, {
+          key: 'image-folder',
+          t,
+          label: t('profile.field.imageFolder'),
+          value: creation.imageFolder,
+          onChange: value => update(next => { next.creation.imageFolder = value }),
+          onPick: openPicker,
+        }),
+        h(SelectField, {
+          key: 'default-template',
+          label: t('profile.field.defaultTemplate'),
+          value: creation.defaultTemplate,
+          onChange: value => update(next => { next.creation.defaultTemplate = value }),
+          options: [
+            { value: '', label: t('profile.field.collectionNone') },
+            ...draft.templates.map(template => ({ value: template.id, label: template.title || template.id })),
+          ],
+        }),
+      ])
+
+      const bodyCards = draft.body.map((section, index) => h(Card, {
+        key: `body-${index}`,
+        title: section.heading || t('profile.newSection'),
+        onRemove: () => {
+          if (!window.confirm(t('profile.deleteConfirm', { name: section.heading || t('profile.newSection') }))) return
+          update(next => { next.body.splice(index, 1) })
+        },
+      }, [
+        h('div', { key: 'head', className: 'dsoc-row-line' }, [
+          h('input', {
+            key: 'heading',
+            className: 'dsoc-input',
+            value: section.heading,
+            placeholder: t('profile.field.heading'),
+            onChange: event => update(next => { next.body[index].heading = event.target.value }),
+          }),
+          h('button', {
+            key: 'up',
+            type: 'button',
+            className: 'dsoc-btn dsoc-btn--small',
+            disabled: index === 0,
+            onClick: () => update(next => {
+              const previous = next.body[index - 1]
+              next.body[index - 1] = next.body[index]
+              next.body[index] = previous
+            }),
+          }, '↑'),
+          h('button', {
+            key: 'down',
+            type: 'button',
+            className: 'dsoc-btn dsoc-btn--small',
+            disabled: index === draft.body.length - 1,
+            onClick: () => update(next => {
+              const following = next.body[index + 1]
+              next.body[index + 1] = next.body[index]
+              next.body[index] = following
+            }),
+          }, '↓'),
+        ]),
+        h('textarea', {
+          key: 'content',
+          className: 'dsoc-textarea dsoc-textarea--body',
+          value: section.content,
+          onChange: event => update(next => { next.body[index].content = event.target.value }),
+        }),
+      ]))
+
+      let content
+      if (tab === 'collections') {
+        content = [
+          h('div', { key: 'grid', className: 'dsoc-card-grid' }, collectionCards),
+          h('button', { key: 'add', type: 'button', className: 'dsoc-add', onClick: () => update(next => { next.collections.push({ id: '', title: '', roots: [''], aliases: [], fileTypes: ['md'], date: { source: '', format: '', property: '' } }) }) }, `+ ${t('profile.addCollection')}`),
+        ]
+      } else if (tab === 'scopes') {
+        content = [
+          h('div', { key: 'grid', className: 'dsoc-card-grid' }, scopeCards),
+          h('button', { key: 'add', type: 'button', className: 'dsoc-add', onClick: () => update(next => { next.scopes.push({ paths: [''], rules: [''] }) }) }, `+ ${t('profile.addScope')}`),
+        ]
+      } else if (tab === 'templates') {
+        content = [
+          h('div', { key: 'grid', className: 'dsoc-card-grid' }, templateCards),
+          h('button', { key: 'add', type: 'button', className: 'dsoc-add', onClick: () => update(next => { next.templates.push({ id: '', title: '', path: '', aliases: [], collection: '' }) }) }, `+ ${t('profile.addTemplate')}`),
+        ]
+      } else if (tab === 'creation') {
+        content = [h(Card, { key: 'creation', title: t('profile.tab.creation') }, creationForm)]
+      } else if (tab === 'body') {
+        content = [
+          h('div', { key: 'list', className: 'dsoc-card-list' }, bodyCards),
+          h('button', { key: 'add', type: 'button', className: 'dsoc-add', onClick: () => update(next => { next.body.push({ heading: '', content: '' }) }) }, `+ ${t('profile.addSection')}`),
+        ]
+      } else {
+        content = [
+          h('p', { key: 'hint', className: 'dsoc-field-help' }, t('profile.advancedHint')),
+          ...(payload?.warnings ?? []).map((warning, index) => h('p', { key: `warning-${index}`, className: 'dsoc-muted' }, warning)),
+          h('button', { key: 'source', type: 'button', className: 'dsoc-btn', onClick: enterSource }, t('profile.sourceMode')),
+        ]
+      }
+
+      return h('div', { className: 'dsoc-settings' }, [
+        h('div', { key: 'sticky', className: 'dsoc-sticky' }, [toolbar, tabButtons]),
+        notice !== null ? h('p', { key: 'notice', className: `dsoc-notice dsoc-notice--${notice.kind}` }, notice.text) : null,
+        h('div', { key: 'content', className: 'dsoc-settings-content', role: 'tabpanel' }, content),
+        picker !== null ? h(FolderPickerModal, {
+          key: 'picker',
+          t,
+          picker,
+          onChoose: path => {
+            picker.apply(path)
+            setPicker(null)
+          },
+          onClose: () => setPicker(null),
+        }) : null,
       ])
     }
 
