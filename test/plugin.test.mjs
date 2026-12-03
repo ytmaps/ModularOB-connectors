@@ -6,7 +6,7 @@ import path from 'node:path'
 import { PassThrough } from 'node:stream'
 import { createObsidianService } from '../lib/obsidian.js'
 import { registerObsidianFileTool } from '../lib/tool.js'
-import { registerSkills } from '../lib/skills.js'
+import { createSkillManager } from '../lib/skills.js'
 import { registerVaultApi, API_PATH } from '../lib/api.js'
 import { createProfileStore } from '../lib/profile.js'
 
@@ -49,35 +49,69 @@ test('registers the vault file tool and executes actions', async () => {
   }
 })
 
-test('registers all bundled connector skills', async () => {
+test('skill manager lists, toggles, and persists the seven bundled skills', async () => {
+  const stateFile = path.join(os.tmpdir(), `dsh-obsidian-skills-${process.pid}-${Date.now()}.json`)
   const registered = []
   const ctx = {
     logger: { warn() {} },
     get(name) {
       if (name !== 'skills') return undefined
-      return { register(skill) { registered.push(skill); return () => {} } }
+      return {
+        register(skill) {
+          registered.push(skill)
+          return () => {
+            const index = registered.indexOf(skill)
+            if (index >= 0) registered.splice(index, 1)
+          }
+        },
+      }
     },
   }
-  const dispose = registerSkills(ctx)
-  assert.deepEqual(registered.map(skill => skill.name).sort(), [
-    'defuddle',
-    'json-canvas',
-    'knap',
-    'obsidian-bases',
-    'obsidian-cli',
-    'obsidian-headless',
-    'obsidian-markdown',
-  ])
-  for (const skill of registered) {
-    assert.ok(skill.description.length > 20)
-    assert.ok(skill.content.length > 100)
-    assert.equal(skill.source, 'bundled')
-    assert.equal(skill.resourceBase.kind, 'directory')
-    assert.equal(await fsp.stat(skill.resourceBase.path).then(stat => stat.isDirectory()), true)
+  try {
+    const manager = createSkillManager(ctx, { stateFile })
+    assert.equal(manager.list().total, 7)
+    assert.equal(manager.list().enabledCount, 7)
+    manager.attach(ctx)
+    assert.deepEqual(registered.map(skill => skill.name).sort(), [
+      'defuddle',
+      'json-canvas',
+      'knap',
+      'obsidian-bases',
+      'obsidian-cli',
+      'obsidian-headless',
+      'obsidian-markdown',
+    ])
+    for (const skill of registered) {
+      assert.ok(skill.description.length > 20)
+      assert.ok(skill.content.length > 100)
+      assert.equal(skill.source, 'bundled')
+      assert.equal(skill.resourceBase.kind, 'directory')
+      assert.equal(await fsp.stat(skill.resourceBase.path).then(stat => stat.isDirectory()), true)
+    }
+    const markdown = registered.find(skill => skill.name === 'obsidian-markdown')
+    assert.ok(await fsp.stat(path.join(markdown.resourceBase.path, 'references', 'PROPERTIES.md')).then(stat => stat.isFile()))
+
+    await manager.setEnabled('knap', false)
+    assert.equal(registered.length, 6)
+    assert.equal(manager.list().enabledCount, 6)
+    const saved = JSON.parse(await fsp.readFile(stateFile, 'utf8'))
+    assert.deepEqual(saved.disabled, ['knap'])
+    manager.dispose()
+    assert.equal(registered.length, 0)
+
+    const reloaded = createSkillManager(ctx, { stateFile })
+    reloaded.attach(ctx)
+    assert.equal(registered.length, 6)
+    assert.equal(reloaded.list().skills.find(skill => skill.name === 'knap').enabled, false)
+    await reloaded.setEnabled('knap', true)
+    assert.equal(registered.length, 7)
+    await assert.rejects(() => reloaded.setEnabled('missing', true), /Unknown connector skill/)
+    await assert.rejects(() => reloaded.setEnabled('knap', 'yes'), /boolean/)
+    reloaded.dispose()
+    assert.equal(registered.length, 0)
+  } finally {
+    await fsp.rm(stateFile, { force: true })
   }
-  const markdown = registered.find(skill => skill.name === 'obsidian-markdown')
-  assert.ok(await fsp.stat(path.join(markdown.resourceBase.path, 'references', 'PROPERTIES.md')).then(stat => stat.isFile()))
-  dispose()
 })
 
 test('vault API authenticates and dispatches', async () => {
@@ -113,7 +147,21 @@ test('vault API authenticates and dispatches', async () => {
       '',
     ].join('\n'))
     const profile = createProfileStore({ file: path.join(base, 'profile.md'), defaultFile })
-    registerVaultApi(ctx, service, { connection, profile })
+    const skillState = {
+      skills: [{ name: 'obsidian-markdown', description: 'Markdown', enabled: true, source: 'bundled' }],
+      total: 1,
+      enabledCount: 1,
+    }
+    const skills = {
+      list: () => skillState,
+      setEnabled: async (name, enabled) => {
+        if (name !== 'obsidian-markdown') throw new Error('unknown')
+        skillState.skills[0].enabled = enabled
+        skillState.enabledCount = enabled ? 1 : 0
+        return skillState
+      },
+    }
+    registerVaultApi(ctx, service, { connection, profile, skills })
     assert.equal(route.path, API_PATH)
 
     const call = async (payload, headers = { host: '127.0.0.1:1', authorization: 'Bearer ok' }) => {
@@ -164,6 +212,13 @@ test('vault API authenticates and dispatches', async () => {
     const folders = await call({ method: 'vault.folders', params: { vaultId: 'a' } })
     assert.ok(folders.body.value.folders.includes('Documents'))
     assert.ok(folders.body.value.folders.includes('Documents/Notes'))
+
+    const listedSkills = await call({ method: 'skills.list' })
+    assert.equal(listedSkills.body.value.total, 1)
+    assert.equal(listedSkills.body.value.skills[0].name, 'obsidian-markdown')
+    const toggledSkill = await call({ method: 'skills.setEnabled', params: { name: 'obsidian-markdown', enabled: false } })
+    assert.equal(toggledSkill.body.value.skills[0].enabled, false)
+    assert.equal(toggledSkill.body.value.enabledCount, 0)
 
     const preferences = await call({ method: 'settings.get' })
     assert.equal(preferences.body.value.activeNote, true)

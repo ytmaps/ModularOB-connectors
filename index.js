@@ -6,10 +6,11 @@
  * plus the composer picker's authenticated API.
  */
 
+import path from 'node:path'
 import { registerVaultApi } from './lib/api.js'
 import { createObsidianService } from './lib/obsidian.js'
 import { createProfileStore } from './lib/profile.js'
-import { registerSkills } from './lib/skills.js'
+import { createSkillManager } from './lib/skills.js'
 import { registerObsidianFileTool } from './lib/tool.js'
 
 /** Bundle row id. */
@@ -25,13 +26,17 @@ export const inject = ['tools']
 export function apply(ctx, config) {
   const obsidian = createObsidianService(config)
   const profile = createProfileStore()
+  const skillManager = createSkillManager(ctx, {
+    stateFile: path.join(path.dirname(obsidian.stateFile), 'skills.json'),
+  })
   // Active-note snapshots, refreshed once at the start of each turn.
   const activeNotes = new Map()
 
   ctx.effect(() => registerObsidianFileTool(ctx, obsidian), 'obsidian-connector: vault file tool')
 
   ctx.inject(['skills'], (skillCtx) => {
-    skillCtx.effect(() => registerSkills(skillCtx), 'obsidian-connector: skills')
+    skillManager.attach(skillCtx)
+    ctx.effect(() => () => skillManager.dispose(), 'obsidian-connector: skills')
   })
 
   ctx.inject(['systemPrompt'], (promptCtx) => {
@@ -88,7 +93,7 @@ export function apply(ctx, config) {
 
   ctx.inject(['webServer', 'connection'], (webCtx) => {
     webCtx.effect(
-      () => registerVaultApi(webCtx, obsidian, { connection: webCtx.connection, profile }),
+      () => registerVaultApi(webCtx, obsidian, { connection: webCtx.connection, profile, skills: skillManager }),
       'obsidian-connector: vault api',
     )
   })

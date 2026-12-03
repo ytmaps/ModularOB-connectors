@@ -56,7 +56,16 @@ window.__ModuleLoader__.load({
       'profile.tab.templates': 'Templates',
       'profile.tab.creation': 'Creation',
       'profile.tab.body': 'Body & workflow',
+      'profile.tab.skills': 'SKILLS',
       'profile.tab.advanced': 'Advanced',
+      'profile.skills.summary': 'Bundled skills · {enabled} of {total} enabled',
+      'profile.skills.builtin': 'Bundled',
+      'profile.skills.enabled': 'Enabled',
+      'profile.skills.disabled': 'Disabled',
+      'profile.skills.toggle': 'Enable',
+      'profile.skills.note': 'Toggles take effect immediately; the next model step sees the updated skill catalog.',
+      'profile.skills.saved': 'Skill setting applied.',
+      'profile.skills.error': 'Could not load connector skills.',
       'profile.addCollection': 'Add collection',
       'profile.addScope': 'Add path rule',
       'profile.addTemplate': 'Add template',
@@ -152,7 +161,16 @@ window.__ModuleLoader__.load({
       'profile.tab.templates': '模板',
       'profile.tab.creation': '创建默认',
       'profile.tab.body': '正文 / 工作流',
+      'profile.tab.skills': 'SKILLS',
       'profile.tab.advanced': '高级',
+      'profile.skills.summary': '内置技能 · 已启用 {enabled} / {total}',
+      'profile.skills.builtin': '内置',
+      'profile.skills.enabled': '已启用',
+      'profile.skills.disabled': '已关闭',
+      'profile.skills.toggle': '启用',
+      'profile.skills.note': '开关立即生效；下一条消息会使用新的技能列表。',
+      'profile.skills.saved': '技能设置已生效。',
+      'profile.skills.error': '无法加载连接器技能。',
       'profile.addCollection': '添加资料类型',
       'profile.addScope': '添加路径规则',
       'profile.addTemplate': '添加模板',
@@ -261,6 +279,10 @@ window.__ModuleLoader__.load({
 .dsoc-tab--active { color:var(--dsw-alias-label-primary); border-bottom-color:var(--dsw-alias-brand-primary); }
 .dsoc-settings-content { display:flex; flex-direction:column; gap:10px; }
 .dsoc-card { display:flex; flex-direction:column; gap:8px; min-width:0; padding:10px; border:1px solid var(--dsw-alias-border-l1); border-radius:8px; background:color-mix(in srgb, var(--dsw-alias-bg-base) 95%, var(--dsw-alias-label-primary) 5%); }
+.dsoc-skill-summary { font-size:11px; color:var(--dsw-alias-label-secondary); }
+.dsoc-skill-meta { display:flex; align-items:center; gap:6px; }
+.dsoc-badge { padding:0 6px; border:1px solid var(--dsw-alias-border-l1); border-radius:999px; font-size:10px; line-height:16px; color:var(--dsw-alias-label-secondary); }
+.dsoc-skill-desc { margin:0; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:1.5; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
 .dsoc-creation-summary { display:flex; flex-direction:column; gap:2px; padding-top:8px; border-top:1px solid var(--dsw-alias-border-l1); color:var(--dsw-alias-label-secondary); font-size:11px; }
 .dsoc-card-grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; align-items:start; }
 .dsoc-card-list { display:flex; flex-direction:column; gap:10px; }
@@ -635,7 +657,7 @@ window.__ModuleLoader__.load({
       return h('span', { className: 'dsoc-model' }, children)
     }
 
-    const TABS = ['collections', 'scopes', 'templates', 'creation', 'body', 'advanced']
+    const TABS = ['collections', 'scopes', 'templates', 'creation', 'body', 'skills', 'advanced']
 
     function cloneModel(model) {
       return JSON.parse(JSON.stringify(model))
@@ -794,6 +816,9 @@ window.__ModuleLoader__.load({
       const [settings, setSettings] = useState({ activeNote: true })
       const [vaults, setVaults] = useState([])
       const [validationVaultId, setValidationVaultId] = useState('')
+      const [skillsData, setSkillsData] = useState(null)
+      const [skillsError, setSkillsError] = useState(false)
+      const [skillsPending, setSkillsPending] = useState(() => new Set())
       const [picker, setPicker] = useState(null)
       const alive = useRef(true)
 
@@ -803,12 +828,18 @@ window.__ModuleLoader__.load({
           callApi('profile.model.get'),
           callApi('settings.get'),
           callApi('vaults', { sessionId: '' }),
+          callApi('skills.list').catch(() => null),
         ])
-          .then(([profileValue, settingsValue, vaultValue]) => {
+          .then(([profileValue, settingsValue, vaultValue, skillsValue]) => {
             if (!alive.current) return
             setPayload(profileValue)
             setDraft(profileValue.model === null ? null : cloneModel(profileValue.model))
             setSettings(settingsValue)
+            if (skillsValue === null) setSkillsError(true)
+            else {
+              setSkillsData(skillsValue)
+              setSkillsError(false)
+            }
             const list = Array.isArray(vaultValue.vaults) ? vaultValue.vaults : []
             setVaults(list)
             const first = list.find(vault => vault.exists) ?? list[0]
@@ -923,6 +954,29 @@ window.__ModuleLoader__.load({
           setSettings(value => ({ ...value, activeNote: previous }))
           setNotice({ kind: 'error', text: t('profile.activeNoteFailed') })
         })
+      }
+
+      const toggleSkill = (name, enabled) => {
+        if (skillsPending.has(name)) return
+        setSkillsPending(previous => new Set(previous).add(name))
+        callApi('skills.setEnabled', { name, enabled })
+          .then(value => {
+            if (!alive.current) return
+            setSkillsData(value)
+            setNotice({ kind: 'success', text: t('profile.skills.saved') })
+          })
+          .catch(error => {
+            if (!alive.current) return
+            setNotice({ kind: 'error', text: error instanceof Error && error.message.length > 0 ? error.message : t('profile.skills.error') })
+          })
+          .finally(() => {
+            if (!alive.current) return
+            setSkillsPending(previous => {
+              const next = new Set(previous)
+              next.delete(name)
+              return next
+            })
+          })
       }
 
       const enterSource = () => {
@@ -1217,6 +1271,26 @@ window.__ModuleLoader__.load({
         }),
       ]))
 
+      const skillCards = (skillsData?.skills ?? []).map(skill => h(Card, {
+        key: `skill-${skill.name}`,
+        title: skill.name,
+      }, [
+        h('div', { key: 'meta', className: 'dsoc-skill-meta' }, [
+          h('span', { key: 'source', className: 'dsoc-badge' }, t('profile.skills.builtin')),
+          h('span', { key: 'state', className: 'dsoc-muted' }, skill.enabled ? t('profile.skills.enabled') : t('profile.skills.disabled')),
+        ]),
+        h('p', { key: 'description', className: 'dsoc-skill-desc', title: skill.description }, skill.description),
+        h('label', { key: 'toggle', className: 'dsoc-check dsoc-check--inline' }, [
+          h('input', {
+            type: 'checkbox',
+            checked: skill.enabled,
+            disabled: skillsPending.has(skill.name),
+            onChange: event => toggleSkill(skill.name, event.target.checked),
+          }),
+          t('profile.skills.toggle'),
+        ]),
+      ]))
+
       let content
       if (tab === 'collections') {
         content = [
@@ -1240,6 +1314,17 @@ window.__ModuleLoader__.load({
           h('div', { key: 'list', className: 'dsoc-card-list' }, bodyCards),
           h('button', { key: 'add', type: 'button', className: 'dsoc-add', onClick: () => update(next => { next.body.push({ heading: '', content: '' }) }) }, `+ ${t('profile.addSection')}`),
         ]
+      } else if (tab === 'skills') {
+        content = skillsError
+          ? [h('p', { key: 'error', className: 'dsoc-notice dsoc-notice--error' }, t('profile.skills.error'))]
+          : [
+            h('p', { key: 'note', className: 'dsoc-field-help' }, t('profile.skills.note')),
+            h('p', { key: 'summary', className: 'dsoc-skill-summary' }, t('profile.skills.summary', {
+              enabled: skillsData?.enabledCount ?? 0,
+              total: skillsData?.total ?? 7,
+            })),
+            h('div', { key: 'grid', className: 'dsoc-card-grid' }, skillCards),
+          ]
       } else {
         content = [
           h('p', { key: 'hint', className: 'dsoc-field-help' }, t('profile.advancedHint')),

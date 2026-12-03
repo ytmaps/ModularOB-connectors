@@ -4,7 +4,7 @@ Three things, nothing else:
 
 1. **A vault picker in the native model menu.** The list comes from Obsidian's own registry (`obsidian.json`). The choice is stored per conversation.
 2. **A DSH-native vault profile.** `profile/VAULT.md` ships the author's vault map and workflow. It is sent as part of the system prompt only in conversations that selected a vault. Edit it with the tabbed settings form; it is not FlowText's file and has no FlowText-only fields.
-3. **The official Obsidian connector skills.** Markdown, Bases, Canvas, CLI, Headless, Defuddle, and Knap are registered as DSH skills, so the agent loads the same instructions the official connector installs.
+3. **The official Obsidian connector skills.** Markdown, Bases, Canvas, CLI, Headless, Defuddle, and Knap are registered as DSH skills, and the **SKILLS** tab lets you enable or disable each one. Changes apply immediately and persist across restarts.
 
 One small tool, `obsidian_file`, gives the agent vault-relative read/list/search/write access to the selected vault. It exists because a sandboxed shell cannot write files outside the conversation workspace; the skills do the rest.
 
@@ -30,6 +30,10 @@ Edit the vault profile from the sidebar **Plugins** page: open **Obsidian connec
 
 The skills use the Obsidian CLI through `bash` (Obsidian must be open with its CLI enabled), and Obsidian Headless (`ob`) for Sync/Publish. Defuddle and Knap are installed by the agent from npm only when the user agrees.
 
+## Skills
+
+The connector ships seven official skills. Open the **SKILLS** tab to see each skill's name and description and switch it on or off. Toggles take effect immediately for the next model step and are stored in `$DSH_HOME/obsidian-connector/skills.json`; this version does not add or delete skills.
+
 ## Vault profile and settings editor
 
 - `profile/VAULT.md` is the bundled default. This repository ships the author's complete profile; replace the file or edit it in settings before using the plugin with a different vault.
@@ -47,6 +51,7 @@ The settings page is a tabbed editor, not a raw text box:
 | Templates | template title, ID, file path, aliases |
 | Creation | default new-note folder, image/attachment folder, default template, and a live summary of the bound folder/template |
 | Body & workflow | free-Markdown sections such as vault overview and the Luhmann workflow |
+| SKILLS | enable or disable each of the 7 bundled connector skills; changes apply immediately |
 | Advanced | raw source mode, parser warnings, active-note toggle |
 
 - Each card and list has `+` / `−` controls; deleting asks for confirmation.
