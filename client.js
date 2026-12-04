@@ -302,6 +302,8 @@ window.__ModuleLoader__.load({
 .dsoc-card-list { display:flex; flex-direction:column; gap:10px; }
 .dsoc-btn { white-space:nowrap; }
 .dsoc-btn--small { flex:0 0 auto; min-width:48px; padding:0 8px; }
+.dsoc-icon-btn { display:inline-flex; align-items:center; justify-content:center; width:30px; min-width:30px; height:30px; padding:0; }
+.dsoc-icon-btn:hover { color:var(--dsw-alias-state-error-primary); }
 .dsoc-card-head { display:flex; align-items:center; gap:8px; }
 .dsoc-card-title { flex:1 1 auto; min-width:0; font-size:12px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .dsoc-field { display:flex; flex-direction:column; gap:4px; min-width:0; }
@@ -332,8 +334,9 @@ window.__ModuleLoader__.load({
 .dsoc-modal-item { text-align:left; border:0; border-radius:6px; background:transparent; color:var(--dsw-alias-label-primary); font:inherit; font-size:12px; padding:7px 8px; cursor:pointer; }
 .dsoc-modal-item:hover { background:var(--dsw-alias-bg-layer-2); }
 .dsoc-select--compact { width:auto; max-width:220px; }
-.dsoc-main-panel { box-sizing:border-box; height:100%; overflow:auto; padding:16px; }
-.dsoc-main-head { display:flex; align-items:center; gap:8px; margin-bottom:10px; }
+.dsoc-main-panel { box-sizing:border-box; height:100%; overflow:auto; padding:0 16px 16px; }
+.dsoc-main-head { position:sticky; top:0; z-index:4; display:flex; align-items:center; gap:8px; height:48px; margin:0 -16px 10px; padding:0 16px; background:var(--dsw-alias-bg-base); border-bottom:1px solid var(--dsw-alias-border-l1); }
+.dsoc-main-panel .dsoc-sticky { top:48px; }
 .dsoc-main-title { font-size:16px; font-weight:600; }
 @media (max-width: 1000px) { .dsoc-card-grid { grid-template-columns:1fr; } }
 @media (max-width: 640px) { .dsoc-grid { grid-template-columns:1fr; } }
@@ -749,6 +752,27 @@ window.__ModuleLoader__.load({
       ]))
     }
 
+    function TrashIcon({ size = 14 }) {
+      return h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        stroke: 'currentColor',
+        strokeWidth: 1.8,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
+        'aria-hidden': 'true',
+        focusable: 'false',
+      }, [
+        h('path', { key: 'lid', d: 'M3 6h18' }),
+        h('path', { key: 'top', d: 'M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2' }),
+        h('path', { key: 'body', d: 'M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6' }),
+        h('path', { key: 'line1', d: 'M10 11v6' }),
+        h('path', { key: 'line2', d: 'M14 11v6' }),
+      ])
+    }
+
     function PathRows({ t, label, values, onChange, onPick, placeholder, allowGlob }) {
       const list = Array.isArray(values) ? values : []
       const setAt = (index, value) => {
@@ -775,10 +799,11 @@ window.__ModuleLoader__.load({
           h('button', {
             key: 'remove',
             type: 'button',
-            className: 'dsoc-btn dsoc-btn--small',
+            className: 'dsoc-btn dsoc-btn--small dsoc-icon-btn',
             title: t('profile.remove'),
+            'aria-label': t('profile.remove'),
             onClick: () => onChange(list.filter((_, item) => item !== index)),
-          }, '−'),
+          }, h(TrashIcon, { key: 'icon' })),
         ])),
         h('button', {
           key: 'add',
@@ -789,16 +814,18 @@ window.__ModuleLoader__.load({
       ])
     }
 
-    function Card({ title, onRemove, children }) {
+    function Card({ title, onRemove, removeLabel = 'Remove', children }) {
       return h('section', { className: 'dsoc-card' }, [
         h('header', { key: 'head', className: 'dsoc-card-head' }, [
           h('span', { key: 'title', className: 'dsoc-card-title' }, title),
           onRemove ? h('button', {
             key: 'remove',
             type: 'button',
-            className: 'dsoc-btn dsoc-btn--small',
+            className: 'dsoc-btn dsoc-btn--small dsoc-icon-btn',
+            title: removeLabel,
+            'aria-label': removeLabel,
             onClick: onRemove,
-          }, '−') : null,
+          }, h(TrashIcon, { key: 'icon' })) : null,
         ]),
         ...Array.isArray(children) ? children : [children],
       ])
@@ -1140,6 +1167,7 @@ window.__ModuleLoader__.load({
       const collectionCards = draft.collections.map((collection, index) => h(Card, {
         key: `collection-${index}`,
         title: collection.title || collection.id || t('profile.newCollection'),
+        removeLabel: t('profile.remove'),
         onRemove: () => {
           if (!window.confirm(t('profile.deleteConfirm', { name: collection.title || collection.id }))) return
           update(next => { next.collections.splice(index, 1) })
@@ -1200,6 +1228,7 @@ window.__ModuleLoader__.load({
       const scopeCards = draft.scopes.map((scope, index) => h(Card, {
         key: `scope-${index}`,
         title: `${t('profile.field.scope')} ${index + 1}`,
+        removeLabel: t('profile.remove'),
         onRemove: () => {
           if (!window.confirm(t('profile.deleteConfirm', { name: `${t('profile.field.scope')} ${index + 1}` }))) return
           update(next => { next.scopes.splice(index, 1) })
@@ -1229,6 +1258,7 @@ window.__ModuleLoader__.load({
       const templateCards = draft.templates.map((template, index) => h(Card, {
         key: `template-${index}`,
         title: template.title || template.id || t('profile.newTemplate'),
+        removeLabel: t('profile.remove'),
         onRemove: () => {
           if (!window.confirm(t('profile.deleteConfirm', { name: template.title || template.id }))) return
           update(next => { next.templates.splice(index, 1) })
@@ -1299,6 +1329,7 @@ window.__ModuleLoader__.load({
       const bodyCards = draft.body.map((section, index) => h(Card, {
         key: `body-${index}`,
         title: section.heading || t('profile.newSection'),
+        removeLabel: t('profile.remove'),
         onRemove: () => {
           if (!window.confirm(t('profile.deleteConfirm', { name: section.heading || t('profile.newSection') }))) return
           update(next => { next.body.splice(index, 1) })

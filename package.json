@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-obsidian-connector",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "private": false,
   "description": "Obsidian connector: official connector skills plus a per-conversation vault picker for DeepSeek Harness.",
   "type": "module",
