@@ -1,6 +1,6 @@
 node_modules/
 .npm-cache/
 *.tgz
-dist/
+/dist/
 .DS_Store
 package-lock.json
