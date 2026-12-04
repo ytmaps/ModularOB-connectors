@@ -1,6 +1,7 @@
 {
   "meta": {
     "title": "Obsidian connector",
-    "description": "Adds the official Obsidian connector skills, a vault picker in the composer, and a built-in vault profile that tells the agent your vault's structure and workflows. The profile is edited with a tabbed form (collections, path rules, templates, creation defaults, body, advanced) with a folder picker and a raw source mode, and is sent only in conversations with a selected vault. The active Obsidian note is read optionally. The SKILLS tab enables or disables the seven bundled skills. Vault files are read and written through obsidian_file; everything stays on this machine."
+    "description": "Adds the official Obsidian connector skills, a vault picker in the composer, and a built-in vault profile that tells the agent your vault's structure and workflows. The profile is edited with a tabbed form (collections, path rules, templates, creation defaults, body, advanced) with a folder picker and a raw source mode, and is sent only in conversations with a selected vault. The active Obsidian note is read optionally. The SKILLS tab enables or disables the seven bundled skills. Vault files are read and written through obsidian_file; everything stays on this machine.",
+    "detail": "README.md"
   }
 }

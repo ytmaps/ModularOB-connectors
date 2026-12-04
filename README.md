@@ -1,3 +1,5 @@
+English | [简体中文](README.zh.md)
+
 # Obsidian connector for DeepSeek Harness
 
 Three things, nothing else:
@@ -22,7 +24,7 @@ Then open **Plugins**, enable **Obsidian connector**, and reload once if the vau
 
 ## Sidebar entry and master switch
 
-The left sidebar now shows an **Obsidian** row next to Plugins and Automation. It opens this connector's tabbed settings page in the main column, so you do not have to go through Settings → Plugins.
+The left sidebar shows an **Obsidian Connector** row next to Plugins and Automation. The row label follows the UI language: English shows **Obsidian Connector**, Chinese shows **Obsidian 连接器**. It opens this connector's tabbed settings page in the main column, so you do not have to go through Settings → Plugins.
 
 The settings page starts with an **Enabled** switch:
 
@@ -37,7 +39,7 @@ This is a functional switch, not an uninstall. To unload the DSH bundle itself, 
 2. Open the model menu in the composer (the row showing the model and reasoning level) and pick **Obsidian vault**.
 3. Ask the agent to work with your notes. It receives the vault name, path, and the bundled vault profile, and can load the relevant Obsidian skill.
 
-Edit the vault profile from the sidebar **Plugins** page: open **Obsidian connector**, then click the **Obsidian connector** row (the row title with a chevron). The row page contains the profile editor. Saving takes effect on the next message; no restart is needed.
+Edit the vault profile from the left-sidebar **Obsidian Connector** row, or from the sidebar **Plugins** page: open **Obsidian connector**, then click the **Obsidian connector** row (the row title with a chevron). Saving takes effect on the next message; no restart is needed.
 
 The skills use the Obsidian CLI through `bash` (Obsidian must be open with its CLI enabled), and Obsidian Headless (`ob`) for Sync/Publish. Defuddle and Knap are installed by the agent from npm only when the user agrees.
 
@@ -47,7 +49,7 @@ The connector ships seven official skills. Open the **SKILLS** tab to see each s
 
 ## Vault profile and settings editor
 
-Open the **Obsidian** row in the left sidebar to edit this page. The same page remains reachable from Settings → Plugins.
+Open the **Obsidian Connector** row in the left sidebar to edit this page. The same page remains reachable from Settings → Plugins.
 
 - `profile/VAULT.md` is the bundled default. This repository ships the author's complete profile; replace the file or edit it in settings before using the plugin with a different vault.
 - It is injected as a system-prompt section **only when the conversation's selected vault is present**; sessions without a vault pay nothing.
@@ -106,7 +108,7 @@ Set `obsidianConfigFile` or `OBSIDIAN_CONFIG_PATH` to use another file. Vaults f
 
 Paths are vault-relative. `..`, hidden paths, and symlinks out of the vault are refused. Writes are atomic and gated by `allowWrite`. Other text files (for example a `.md` note) can be read through DSH's normal read tool as well; writes outside the workspace go through `obsidian_file`.
 
-## Skills
+## Skill sources
 
 The `skills/` directory is the official [obsidianmd/obsidian-skills](https://github.com/obsidianmd/obsidian-skills) plugin content (MIT), including the reference files its links point to. Each skill is registered with its directory as the resource base, so `references/...` links resolve.
 

@@ -17,8 +17,8 @@ window.__ModuleLoader__.load({
     })()
 
     const en = {
-      'side.label': 'Obsidian',
-      'side.title': 'Obsidian connector',
+      'side.label': 'Obsidian Connector',
+      'side.title': 'Obsidian Connector',
       'vault.rowLabel': 'Obsidian vault',
       'vault.title': 'Vault used for this conversation',
       'vault.choose': 'Choose vault',
@@ -129,7 +129,7 @@ window.__ModuleLoader__.load({
     }
 
     const zh = {
-      'side.label': 'Obsidian',
+      'side.label': 'Obsidian 连接器',
       'side.title': 'Obsidian 连接器',
       'vault.rowLabel': 'Obsidian 仓库',
       'vault.title': '当前对话使用的仓库',
@@ -1473,7 +1473,7 @@ window.__ModuleLoader__.load({
           name: 'sidebar.panellist',
           id: 'obsidian',
           order: 20,
-          label: 'Obsidian',
+          label: () => translate('side.label'),
           locale: NS,
         }, ObsidianPanelIcon))
 
