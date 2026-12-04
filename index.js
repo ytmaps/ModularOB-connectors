@@ -31,13 +31,39 @@ export function apply(ctx, config) {
   })
   // Active-note snapshots, refreshed once at the start of each turn.
   const activeNotes = new Map()
+  let toolDispose = null
 
-  ctx.effect(() => registerObsidianFileTool(ctx, obsidian), 'obsidian-connector: vault file tool')
+  const syncTool = () => {
+    const enabled = obsidian.getPreferences().enabled
+    if (enabled && toolDispose === null) {
+      try {
+        toolDispose = registerObsidianFileTool(ctx, obsidian)
+      } catch (error) {
+        ctx.logger?.warn?.(`obsidian-connector: could not register the vault file tool: ${error instanceof Error ? error.message : String(error)}`)
+      }
+    } else if (!enabled && toolDispose !== null) {
+      toolDispose()
+      toolDispose = null
+    }
+  }
+  syncTool()
+  ctx.effect(() => () => {
+    if (toolDispose !== null) {
+      toolDispose()
+      toolDispose = null
+    }
+  }, 'obsidian-connector: vault file tool')
 
   ctx.inject(['skills'], (skillCtx) => {
-    skillManager.attach(skillCtx)
+    if (obsidian.getPreferences().enabled) skillManager.attach(skillCtx)
+    else skillManager.setSuspended(true)
     ctx.effect(() => () => skillManager.dispose(), 'obsidian-connector: skills')
   })
+
+  ctx.effect(() => obsidian.onPreferences(() => {
+    syncTool()
+    skillManager.setSuspended(!obsidian.getPreferences().enabled)
+  }), 'obsidian-connector: master switch')
 
   ctx.inject(['systemPrompt'], (promptCtx) => {
     promptCtx.effect(() => promptCtx.systemPrompt.context({
@@ -48,6 +74,7 @@ export function apply(ctx, config) {
       // Empty when the conversation has no explicit vault choice, so sessions
       // that never use Obsidian stay untouched.
       text: (context) => {
+        if (!obsidian.getPreferences().enabled) return ''
         const sessionId = context?.agent?.id ?? context?.scope?.id
         const base = obsidian.promptText(sessionId)
         if (base.length === 0) return ''
@@ -67,6 +94,7 @@ export function apply(ctx, config) {
       order: 70,
       interpolate: false,
       text: (context) => {
+        if (!obsidian.getPreferences().enabled) return ''
         const sessionId = context?.agent?.id ?? context?.scope?.id
         return obsidian.selectedVault(sessionId) === null ? '' : profile.text()
       },
@@ -76,6 +104,7 @@ export function apply(ctx, config) {
   // Read the running app's active note once at the start of each turn. The
   // prompt context above only reads this cache, so assembly stays synchronous.
   ctx.on('agent/pre-step', async (payload, next) => {
+    if (!obsidian.getPreferences().enabled) return next()
     const sessionId = payload?.agent?.id
     const vault = obsidian.selectedVault(sessionId)
     if (vault === null || !obsidian.getPreferences().activeNote) return next()

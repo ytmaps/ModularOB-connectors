@@ -20,6 +20,17 @@ Replace `desktop` with your DSH profile name. You can also ask a DSH conversatio
 
 Then open **Plugins**, enable **Obsidian connector**, and reload once if the vault row does not appear.
 
+## Sidebar entry and master switch
+
+The left sidebar now shows an **Obsidian** row next to Plugins and Automation. It opens this connector's tabbed settings page in the main column, so you do not have to go through Settings → Plugins.
+
+The settings page starts with an **Enabled** switch:
+
+- On: the `obsidian_file` tool, connector skills, vault menu/logo, and prompt context are active.
+- Off: those features stop, but this settings page stays available so you can switch it back on.
+
+This is a functional switch, not an uninstall. To unload the DSH bundle itself, use Settings → Plugins and disable the bundle there.
+
 ## Use
 
 1. Install the bundle and open a conversation.
@@ -35,6 +46,8 @@ The skills use the Obsidian CLI through `bash` (Obsidian must be open with its C
 The connector ships seven official skills. Open the **SKILLS** tab to see each skill's name and description and switch it on or off. Toggles take effect immediately for the next model step and are stored in `$DSH_HOME/obsidian-connector/skills.json`; this version does not add or delete skills.
 
 ## Vault profile and settings editor
+
+Open the **Obsidian** row in the left sidebar to edit this page. The same page remains reachable from Settings → Plugins.
 
 - `profile/VAULT.md` is the bundled default. This repository ships the author's complete profile; replace the file or edit it in settings before using the plugin with a different vault.
 - It is injected as a system-prompt section **only when the conversation's selected vault is present**; sessions without a vault pay nothing.

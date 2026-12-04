@@ -17,6 +17,8 @@ window.__ModuleLoader__.load({
     })()
 
     const en = {
+      'side.label': 'Obsidian',
+      'side.title': 'Obsidian connector',
       'vault.rowLabel': 'Obsidian vault',
       'vault.title': 'Vault used for this conversation',
       'vault.choose': 'Choose vault',
@@ -105,6 +107,11 @@ window.__ModuleLoader__.load({
       'profile.pickVaultFirst': 'Choose a validation vault first.',
       'profile.validationVault': 'Validation vault',
       'profile.validationVaultNone': 'No validation vault (syntax only)',
+      'profile.enabled': 'Enabled',
+      'profile.enabledTitle': 'Enable the Obsidian connector',
+      'profile.enabledOn': 'Connector enabled.',
+      'profile.enabledOff': 'Connector disabled. The settings page stays available so you can re-enable it.',
+      'profile.enabledFailed': 'Could not change the connector state.',
       'profile.activeNote': 'Read the active note',
       'profile.activeNoteFailed': 'Could not save the active-note setting.',
       'profile.sourceMode': 'Source',
@@ -122,6 +129,8 @@ window.__ModuleLoader__.load({
     }
 
     const zh = {
+      'side.label': 'Obsidian',
+      'side.title': 'Obsidian 连接器',
       'vault.rowLabel': 'Obsidian 仓库',
       'vault.title': '当前对话使用的仓库',
       'vault.choose': '选择仓库',
@@ -210,6 +219,11 @@ window.__ModuleLoader__.load({
       'profile.pickVaultFirst': '请先选择“用于选择路径的仓库”。',
       'profile.validationVault': '用于选择路径的仓库',
       'profile.validationVaultNone': '未选择仓库（仅语法校验）',
+      'profile.enabled': '启用',
+      'profile.enabledTitle': '启用 Obsidian 连接器',
+      'profile.enabledOn': '连接器已启用。',
+      'profile.enabledOff': '连接器已关闭；设置页仍保留，可随时重新开启。',
+      'profile.enabledFailed': '无法切换连接器状态。',
       'profile.activeNote': '读取当前活动笔记',
       'profile.activeNoteFailed': '无法保存活动笔记设置。',
       'profile.sourceMode': '源码',
@@ -318,6 +332,9 @@ window.__ModuleLoader__.load({
 .dsoc-modal-item { text-align:left; border:0; border-radius:6px; background:transparent; color:var(--dsw-alias-label-primary); font:inherit; font-size:12px; padding:7px 8px; cursor:pointer; }
 .dsoc-modal-item:hover { background:var(--dsw-alias-bg-layer-2); }
 .dsoc-select--compact { width:auto; max-width:220px; }
+.dsoc-main-panel { box-sizing:border-box; height:100%; overflow:auto; padding:16px; }
+.dsoc-main-head { display:flex; align-items:center; gap:8px; margin-bottom:10px; }
+.dsoc-main-title { font-size:16px; font-weight:600; }
 @media (max-width: 1000px) { .dsoc-card-grid { grid-template-columns:1fr; } }
 @media (max-width: 640px) { .dsoc-grid { grid-template-columns:1fr; } }
 
@@ -337,6 +354,29 @@ window.__ModuleLoader__.load({
     function subscribeSelection(listener) {
       selectionListeners.add(listener)
       return () => { selectionListeners.delete(listener) }
+    }
+
+    // The connector's master switch is shared by the settings panel, the menu
+    // row, and the trigger logo. The Host is authoritative; these stores only
+    // keep the mounted client surfaces in sync.
+    const connectorEnabledStore = { value: true, listeners: new Set() }
+
+    function setConnectorEnabled(value) {
+      const next = value !== false
+      if (connectorEnabledStore.value === next) return
+      connectorEnabledStore.value = next
+      for (const listener of [...connectorEnabledStore.listeners]) listener()
+    }
+
+    function useConnectorEnabled() {
+      const [value, setValue] = useState(connectorEnabledStore.value)
+      useEffect(() => {
+        const listener = () => setValue(connectorEnabledStore.value)
+        connectorEnabledStore.listeners.add(listener)
+        listener()
+        return () => { connectorEnabledStore.listeners.delete(listener) }
+      }, [])
+      return value
     }
 
     class ApiError extends Error {
@@ -450,12 +490,14 @@ window.__ModuleLoader__.load({
       const [open, setOpen] = useState(false)
       const [pending, setPending] = useState(false)
       const alive = useRef(true)
+      const connectorEnabled = useConnectorEnabled()
 
       const load = () => {
         setPhase('loading')
         return callApi('vaults', { sessionId })
           .then((value) => {
             if (!alive.current) return
+            setConnectorEnabled(value.enabled !== false)
             setVaults(Array.isArray(value.vaults) ? value.vaults : [])
             setSelectedId(typeof value.selectedId === 'string' ? value.selectedId : '')
             setStale(value.stale === true)
@@ -479,6 +521,8 @@ window.__ModuleLoader__.load({
         void load()
         return () => { alive.current = false }
       }, [sessionId])
+
+      if (!connectorEnabled) return null
 
       const selected = vaults.find(vault => vault.id === selectedId)
       const value = (() => {
@@ -619,23 +663,22 @@ window.__ModuleLoader__.load({
     function ModelLabel(props) {
       const { model, placement, sessionId } = props
       const [selectedId, setSelectedId] = useState(() => selectionBySession.get(sessionId) ?? '')
+      const connectorEnabled = useConnectorEnabled()
 
       useEffect(() => {
         if (placement !== 'trigger') return undefined
         let alive = true
         const cached = selectionBySession.get(sessionId)
-        if (cached !== undefined) {
-          setSelectedId(cached)
-        } else {
-          callApi('vaults', { sessionId })
-            .then((value) => {
-              if (!alive) return
-              const id = typeof value.selectedId === 'string' ? value.selectedId : ''
-              publishSelection(sessionId, id)
-              setSelectedId(id)
-            })
-            .catch(() => { /* the label stays without a logo */ })
-        }
+        if (cached !== undefined) setSelectedId(cached)
+        callApi('vaults', { sessionId })
+          .then((value) => {
+            if (!alive) return
+            setConnectorEnabled(value.enabled !== false)
+            const id = typeof value.selectedId === 'string' ? value.selectedId : ''
+            publishSelection(sessionId, id)
+            setSelectedId(id)
+          })
+          .catch(() => { /* the label stays without a logo */ })
         const off = subscribeSelection(() => {
           const next = selectionBySession.get(sessionId)
           if (next !== undefined) setSelectedId(next)
@@ -648,7 +691,7 @@ window.__ModuleLoader__.load({
       const badge = badgeText.length > 0
         ? h('span', { key: 'badge', className: 'dsoc-model-badge' }, badgeText)
         : null
-      const logo = placement === 'trigger' && selectedId.length > 0
+      const logo = connectorEnabled && placement === 'trigger' && selectedId.length > 0
         ? h(ObsidianLogo, { key: 'logo', size: 14 })
         : null
       const children = placement === 'trigger'
@@ -813,7 +856,7 @@ window.__ModuleLoader__.load({
       const [dirty, setDirty] = useState(false)
       const [sourceMode, setSourceMode] = useState(false)
       const [sourceText, setSourceText] = useState('')
-      const [settings, setSettings] = useState({ activeNote: true })
+      const [settings, setSettings] = useState({ activeNote: true, enabled: true })
       const [vaults, setVaults] = useState([])
       const [validationVaultId, setValidationVaultId] = useState('')
       const [skillsData, setSkillsData] = useState(null)
@@ -835,6 +878,7 @@ window.__ModuleLoader__.load({
             setPayload(profileValue)
             setDraft(profileValue.model === null ? null : cloneModel(profileValue.model))
             setSettings(settingsValue)
+            setConnectorEnabled(settingsValue.enabled !== false)
             if (skillsValue === null) setSkillsError(true)
             else {
               setSkillsData(skillsValue)
@@ -956,6 +1000,26 @@ window.__ModuleLoader__.load({
         })
       }
 
+      const toggleEnabled = (enabled) => {
+        const previous = settings
+        setSettings(value => ({ ...value, enabled }))
+        callApi('settings.set', { enabled })
+          .then(value => {
+            if (!alive.current) return
+            setSettings(value)
+            setConnectorEnabled(value.enabled !== false)
+            setNotice({
+              kind: 'success',
+              text: value.enabled === false ? t('profile.enabledOff') : t('profile.enabledOn'),
+            })
+          })
+          .catch(error => {
+            if (!alive.current) return
+            setSettings(previous)
+            setNotice({ kind: 'error', text: error instanceof Error && error.message.length > 0 ? error.message : t('profile.enabledFailed') })
+          })
+      }
+
       const toggleSkill = (name, enabled) => {
         if (skillsPending.has(name)) return
         setSkillsPending(previous => new Set(previous).add(name))
@@ -1006,6 +1070,14 @@ window.__ModuleLoader__.load({
 
       const toolbar = h('div', { key: 'toolbar', className: 'dsoc-settings-toolbar' }, [
         h('span', { key: 'count', className: 'dsoc-muted' }, `${payload?.charCount ?? 0} / ${payload?.maxChars ?? 64000} ${t('profile.chars')}`),
+        h('label', { key: 'enabled', className: 'dsoc-check dsoc-check--inline', title: t('profile.enabledTitle') }, [
+          h('input', {
+            type: 'checkbox',
+            checked: settings.enabled !== false,
+            onChange: event => toggleEnabled(event.target.checked),
+          }),
+          t('profile.enabled'),
+        ]),
         h('label', { key: 'active', className: 'dsoc-check dsoc-check--inline' }, [
           h('input', {
             type: 'checkbox',
@@ -1350,6 +1422,20 @@ window.__ModuleLoader__.load({
       ])
     }
 
+    function ObsidianPanelIcon({ size = 18 }) {
+      return h(ObsidianLogo, { size })
+    }
+
+    function ConnectorMainPanel({ t }) {
+      return h('div', { className: 'dsoc-main-panel' }, [
+        h('div', { key: 'head', className: 'dsoc-main-head' }, [
+          h(ObsidianLogo, { key: 'logo', size: 20 }),
+          h('span', { key: 'title', className: 'dsoc-main-title' }, t('side.title')),
+        ]),
+        h(ProfileSettings, { key: 'settings', t, view: 'page' }),
+      ])
+    }
+
     return {
       inject: ['slots', 'locale'],
       apply(ctx) {
@@ -1362,6 +1448,8 @@ window.__ModuleLoader__.load({
         }, 'obsidian-connector: styles')
 
         ctx.effect(() => ctx.locale.register(NS, { en, zh }), 'obsidian-connector: locale')
+        const translate = ctx.locale.bind(NS)
+        const MainPanel = (props) => h(ConnectorMainPanel, { t: props.t ?? translate })
 
         ctx.slots.inject('conversation.input.model.options', () => ctx.slots.register({
           name: 'conversation.input.model.options',
@@ -1380,6 +1468,20 @@ window.__ModuleLoader__.load({
           key: '@local/dsh-obsidian-connector#obsidian-connector',
           locale: NS,
         }, ProfileSettings))
+
+        ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+          name: 'sidebar.panellist',
+          id: 'obsidian',
+          order: 20,
+          label: 'Obsidian',
+          locale: NS,
+        }, ObsidianPanelIcon))
+
+        ctx.slots.inject('main', () => ctx.slots.register({
+          name: 'main',
+          key: 'obsidian',
+          locale: NS,
+        }, MainPanel))
       },
     }
   },
