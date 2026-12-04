@@ -38,6 +38,26 @@ dsh plugin --profile desktop add /绝对路径/local-dsh-obsidian-connector-0.6.
 dsh plugin --profile desktop add https://github.com/ytmaps/ModularOB-connectors/archive/refs/heads/main.tar.gz
 ```
 
+### 配合 `dsh web` 使用
+
+`dsh web` 使用的是独立的 **`web` profile**，不是 `desktop` profile。安装时要明确指定：
+
+```sh
+# 先启动一次，初始化 ~/.dsh/profiles/web，然后停止
+dsh web
+
+dsh plugin --profile web add github:ytmaps/ModularOB-connectors
+
+# 不使用 Git：
+dsh plugin --profile web add https://github.com/ytmaps/ModularOB-connectors/archive/refs/heads/main.tar.gz
+```
+
+重新启动 `dsh web`，打开 `http://127.0.0.1:3080/`，在 **插件** 中启用 **Obsidian connector**。左侧栏入口和设置页使用同一套 Web 客户端 UI。
+
+`dsh web` 与 Obsidian 运行在同一台电脑上，因此仓库发现、`obsidian_file`、Obsidian CLI 和活动笔记与桌面版一致。`dsh web` 只监听 `127.0.0.1`。
+
+0.6.4 导出了 `./package.json`，Web 的 client-module 图才能解析插件。缺少这个导出时，旧安装可能只加载 Host 半边，而静默缺少左侧栏/设置页的客户端半边。
+
 ## 左侧栏入口与总开关
 
 左侧栏现在会在“插件”“自动化任务”旁边显示 **Obsidian 连接器** 行（英文界面为 **Obsidian Connector**）。点击后会在主区域打开连接器的分页设置页，不必再绕到“设置 → 插件”。
