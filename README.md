@@ -1,8 +1,8 @@
 English | [简体中文](README.zh.md)
 
-# Obsidian connector for DeepSeek Harness
+# ModularOB Connectors for DeepSeek Harness
 
-Current release: **0.6.5**.
+Current release: **0.6.6**.
 
 Three things, nothing else:
 
@@ -56,13 +56,13 @@ The connector's sidebar entry and settings page are part of the web client. 0.6.
 Download the `.tgz` from the latest release, then install it for the same profile:
 
 ```sh
-dsh plugin --profile <profile> add /absolute/path/to/local-dsh-obsidian-connector-0.6.5.tgz
+dsh plugin --profile <profile> add /absolute/path/to/modularob-connectors-0.6.6.tgz
 ```
 
 For `dsh web`:
 
 ```sh
-dsh plugin --profile web add /absolute/path/to/local-dsh-obsidian-connector-0.6.5.tgz
+dsh plugin --profile web add /absolute/path/to/modularob-connectors-0.6.6.tgz
 ```
 
 You can also choose the tarball in the Plugins page.
@@ -102,7 +102,7 @@ The settings toolbar has an **Update** button. It does not require the current i
 - A release `.tgz` is preferred when present, but it is optional: the source archive is always available.
 - Personal settings are preserved. The updater copies `profile.md`, `state.json`, and `skills.json` to `$DSH_HOME/obsidian-connector/backups/update-<timestamp>/` first, and only replaces plugin code.
 - A profile customized in the settings page is stored as `profile.md` and is never replaced by the bundled default.
-- The universal updater landed in 0.6.2; the current release is 0.6.5. Users on 0.6.1 or earlier must update once manually, preferably with the archive or tarball command above; after that the button handles future releases without Git.
+- The universal updater landed in 0.6.2; the current release is 0.6.6. Users on 0.6.1 or earlier must update once manually, preferably with the archive or tarball command above; after that the button handles future releases without Git.
 
 ## Use
 

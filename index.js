@@ -15,7 +15,7 @@ import { createUpdater } from './lib/update.js'
 import { registerObsidianFileTool } from './lib/tool.js'
 
 /** Bundle row id. */
-export const name = 'obsidian-connector'
+export const name = 'modularob-connectors'
 
 /** The vault file tool is the connector's model-facing surface. */
 export const inject = ['tools']
@@ -45,7 +45,7 @@ export function apply(ctx, config) {
       try {
         toolDispose = registerObsidianFileTool(ctx, obsidian)
       } catch (error) {
-        ctx.logger?.warn?.(`obsidian-connector: could not register the vault file tool: ${error instanceof Error ? error.message : String(error)}`)
+        ctx.logger?.warn?.(`modularob-connectors: could not register the vault file tool: ${error instanceof Error ? error.message : String(error)}`)
       }
     } else if (!enabled && toolDispose !== null) {
       toolDispose()
@@ -58,18 +58,18 @@ export function apply(ctx, config) {
       toolDispose()
       toolDispose = null
     }
-  }, 'obsidian-connector: vault file tool')
+  }, 'modularob-connectors: vault file tool')
 
   ctx.inject(['skills'], (skillCtx) => {
     if (obsidian.getPreferences().enabled) skillManager.attach(skillCtx)
     else skillManager.setSuspended(true)
-    ctx.effect(() => () => skillManager.dispose(), 'obsidian-connector: skills')
+    ctx.effect(() => () => skillManager.dispose(), 'modularob-connectors: skills')
   })
 
   ctx.effect(() => obsidian.onPreferences(() => {
     syncTool()
     skillManager.setSuspended(!obsidian.getPreferences().enabled)
-  }), 'obsidian-connector: master switch')
+  }), 'modularob-connectors: master switch')
 
   ctx.inject(['systemPrompt'], (promptCtx) => {
     promptCtx.effect(() => promptCtx.systemPrompt.context({
@@ -90,7 +90,7 @@ export function apply(ctx, config) {
           ? `${base}\nCurrent Obsidian active note: ${active.path}`
           : base
       },
-    }), 'obsidian-connector: vault context')
+    }), 'modularob-connectors: vault context')
 
     // The bundled flowtext profile, injected only for a conversation that has
     // selected a vault. A section with an empty text is dropped by assembly, so
@@ -104,7 +104,7 @@ export function apply(ctx, config) {
         const sessionId = context?.agent?.id ?? context?.scope?.id
         return obsidian.selectedVault(sessionId) === null ? '' : profile.text()
       },
-    }), 'obsidian-connector: vault profile')
+    }), 'modularob-connectors: vault profile')
   })
 
   // Read the running app's active note once at the start of each turn. The
@@ -129,7 +129,7 @@ export function apply(ctx, config) {
   ctx.inject(['webServer', 'connection'], (webCtx) => {
     webCtx.effect(
       () => registerVaultApi(webCtx, obsidian, { connection: webCtx.connection, profile, skills: skillManager, updater }),
-      'obsidian-connector: vault api',
+      'modularob-connectors: vault api',
     )
   })
 }

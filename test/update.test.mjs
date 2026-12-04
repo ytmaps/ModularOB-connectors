@@ -99,7 +99,7 @@ test('updates a non-Git install from the latest release tarball', async () => {
   const { stateDir, manager, bundle, installs, cleanup } = await setup()
   try {
     bundle.update = undefined
-    bundle.source = 'link:/Users/me/dev/dsh-obsidian-connector'
+    bundle.source = 'link:/Users/me/dev/modularob-connectors'
     const fetchImpl = async (url) => {
       if (url.endsWith('/releases/latest')) {
         return {
@@ -135,7 +135,7 @@ test('falls back to the GitHub source archive when the release has no tarball', 
   const { stateDir, manager, bundle, installs, cleanup } = await setup()
   try {
     bundle.update = undefined
-    bundle.source = 'link:/Users/me/dev/dsh-obsidian-connector'
+    bundle.source = 'link:/Users/me/dev/modularob-connectors'
     const fetchImpl = async (url) => {
       if (url.endsWith('/releases/latest')) return { ok: false, status: 404, json: async () => ({}) }
       if (url.includes('/commits')) return { ok: true, status: 200, json: async () => [{ sha: SHA }] }

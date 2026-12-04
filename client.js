@@ -1,12 +1,12 @@
 window.__ModuleLoader__.load({
-  id: '@local/dsh-obsidian-connector',
+  id: 'modularob-connectors',
   factory(require) {
     const React = require('react')
     const h = React.createElement
     const { useEffect, useRef, useState } = React
 
-    const NS = 'obsidianConnector'
-    const API_PATH = '/dsh-obsidian-connector/api'
+    const NS = 'modularobConnectors'
+    const API_PATH = '/modularob-connectors/api'
 
     const API_URL = (() => {
       try {
@@ -17,8 +17,8 @@ window.__ModuleLoader__.load({
     })()
 
     const en = {
-      'side.label': 'Obsidian Connector',
-      'side.title': 'Obsidian Connector',
+      'side.label': 'ModularOB Connectors',
+      'side.title': 'ModularOB Connectors',
       'vault.rowLabel': 'Obsidian vault',
       'vault.title': 'Vault used for this conversation',
       'vault.choose': 'Choose vault',
@@ -108,7 +108,7 @@ window.__ModuleLoader__.load({
       'profile.validationVault': 'Validation vault',
       'profile.validationVaultNone': 'No validation vault (syntax only)',
       'profile.enabled': 'Enabled',
-      'profile.enabledTitle': 'Enable the Obsidian connector',
+      'profile.enabledTitle': 'Enable ModularOB Connectors',
       'profile.enabledOn': 'Connector enabled.',
       'profile.enabledOff': 'Connector disabled. The settings page stays available so you can re-enable it.',
       'profile.enabledFailed': 'Could not change the connector state.',
@@ -138,8 +138,8 @@ window.__ModuleLoader__.load({
     }
 
     const zh = {
-      'side.label': 'Obsidian 连接器',
-      'side.title': 'Obsidian 连接器',
+      'side.label': 'ModularOB 连接器',
+      'side.title': 'ModularOB 连接器',
       'vault.rowLabel': 'Obsidian 仓库',
       'vault.title': '当前对话使用的仓库',
       'vault.choose': '选择仓库',
@@ -229,7 +229,7 @@ window.__ModuleLoader__.load({
       'profile.validationVault': '用于选择路径的仓库',
       'profile.validationVaultNone': '未选择仓库（仅语法校验）',
       'profile.enabled': '启用',
-      'profile.enabledTitle': '启用 Obsidian 连接器',
+      'profile.enabledTitle': '启用 ModularOB 连接器',
       'profile.enabledOn': '连接器已启用。',
       'profile.enabledOff': '连接器已关闭；设置页仍保留，可随时重新开启。',
       'profile.enabledFailed': '无法切换连接器状态。',
@@ -527,7 +527,7 @@ window.__ModuleLoader__.load({
           })
           .catch((error) => {
             if (!alive.current) return
-            console.error('obsidian-connector: vault list failed', error)
+            console.error('modularob-connectors: vault list failed', error)
             setVaults([])
             setSelectedId('')
             setStale(false)
@@ -568,7 +568,7 @@ window.__ModuleLoader__.load({
           })
           .catch((error) => {
             if (!alive.current) return
-            console.error('obsidian-connector: vault clear failed', error)
+            console.error('modularob-connectors: vault clear failed', error)
             setPending(false)
             reportFailure(t('vault.failed'))
           })
@@ -588,7 +588,7 @@ window.__ModuleLoader__.load({
           })
           .catch((error) => {
             if (!alive.current) return
-            console.error('obsidian-connector: vault select failed', error)
+            console.error('modularob-connectors: vault select failed', error)
             setPending(false)
             reportFailure(t('vault.failed'))
           })
@@ -1530,19 +1530,19 @@ window.__ModuleLoader__.load({
       apply(ctx) {
         ctx.effect(() => {
           const element = document.createElement('style')
-          element.setAttribute('data-dsh-plugin', 'obsidian-connector')
+          element.setAttribute('data-dsh-plugin', 'modularob-connectors')
           element.textContent = CSS
           document.head.appendChild(element)
           return () => element.remove()
-        }, 'obsidian-connector: styles')
+        }, 'modularob-connectors: styles')
 
-        ctx.effect(() => ctx.locale.register(NS, { en, zh }), 'obsidian-connector: locale')
+        ctx.effect(() => ctx.locale.register(NS, { en, zh }), 'modularob-connectors: locale')
         const translate = ctx.locale.bind(NS)
         const MainPanel = (props) => h(ConnectorMainPanel, { t: props.t ?? translate })
 
         ctx.slots.inject('conversation.input.model.options', () => ctx.slots.register({
           name: 'conversation.input.model.options',
-          id: 'obsidian-vault',
+          id: 'modularob-vault',
           // Above the built-in agent-team row, directly under 推理等级.
           order: -10,
           locale: NS,
@@ -1554,13 +1554,13 @@ window.__ModuleLoader__.load({
 
         ctx.slots.inject('plugins.row.config', () => ctx.slots.register({
           name: 'plugins.row.config',
-          key: '@local/dsh-obsidian-connector#obsidian-connector',
+          key: 'modularob-connectors#modularob-connectors',
           locale: NS,
         }, ProfileSettings))
 
         ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
           name: 'sidebar.panellist',
-          id: 'obsidian',
+          id: 'modularob',
           order: 20,
           label: () => translate('side.label'),
           locale: NS,
@@ -1568,7 +1568,7 @@ window.__ModuleLoader__.load({
 
         ctx.slots.inject('main', () => ctx.slots.register({
           name: 'main',
-          key: 'obsidian',
+          key: 'modularob',
           locale: NS,
         }, MainPanel))
       },
