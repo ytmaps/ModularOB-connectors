@@ -51,9 +51,9 @@ Then enable the bundle in **Plugins** and open the model menu to choose a vault.
 
 ```sh
 npm pack --cache /tmp/dsh-npm-cache --pack-destination /tmp
-git tag v0.6.4
-git push origin v0.6.4
-gh release create v0.6.4 /tmp/local-dsh-obsidian-connector-0.6.4.tgz --title v0.6.4
+git tag v0.6.5
+git push origin v0.6.5
+gh release create v0.6.5 /tmp/local-dsh-obsidian-connector-0.6.5.tgz --title v0.6.5
 ```
 
 The tarball name follows the package name. The one-click updater reads `releases/latest` and picks the first `.tgz` asset, so attach the tarball to the latest release and keep the tag's version equal to `package.json`. Without an asset the updater falls back to the GitHub source archive at the latest commit.

@@ -2,7 +2,7 @@ English | [简体中文](README.zh.md)
 
 # Obsidian connector for DeepSeek Harness
 
-Current release: **0.6.4**.
+Current release: **0.6.5**.
 
 Three things, nothing else:
 
@@ -12,51 +12,74 @@ Three things, nothing else:
 
 One small tool, `obsidian_file`, gives the agent vault-relative read/list/search/write access to the selected vault. It exists because a sandboxed shell cannot write files outside the conversation workspace; the skills do the rest.
 
-## Install from GitHub
+## Install
+
+Pick the profile that matches the DSH UI you use. The desktop app uses `desktop`; `dsh web` uses `web`.
+
+### From GitHub (recommended)
 
 ```sh
+# Desktop app
 dsh plugin --profile desktop add github:ytmaps/ModularOB-connectors
+
+# dsh web
+dsh plugin --profile web add github:ytmaps/ModularOB-connectors
+
+# Any other profile
+dsh plugin --profile <profile> add github:ytmaps/ModularOB-connectors
 ```
 
-Replace `desktop` with your DSH profile name. You can also ask a DSH conversation to install it:
+You can also ask a DSH conversation to install it:
 
 > Install the Obsidian connector from `github:ytmaps/ModularOB-connectors`.
 
 Then open **Plugins**, enable **Obsidian connector**, and reload once if the vault row does not appear.
 
-### Install from a release tarball (no Git needed)
-
-Download the `.tgz` attached to the latest release and install it directly:
-
-```sh
-dsh plugin --profile desktop add /absolute/path/to/local-dsh-obsidian-connector-0.6.4.tgz
-```
-
-Or choose the tarball in the Plugins page. The GitHub source archive works too, without Git:
-
-```sh
-dsh plugin --profile desktop add https://github.com/ytmaps/ModularOB-connectors/archive/refs/heads/main.tar.gz
-```
-
 ### Use with `dsh web`
 
-`dsh web` uses the **`web` profile**, which is separate from the `desktop` profile. Install the connector into that profile:
+`dsh web` is the local browser UI at `http://127.0.0.1:3080/` and uses a separate `web` profile. Initialize it, stop it, install, then restart:
 
 ```sh
-# First start initializes ~/.dsh/profiles/web; then stop it.
 dsh web
 
 dsh plugin --profile web add github:ytmaps/ModularOB-connectors
 
-# No Git:
+dsh web
+```
+
+The host runs on the same machine as Obsidian, so vault discovery, `obsidian_file`, the Obsidian CLI, and the active note work as they do in the desktop app. `dsh web` listens on `127.0.0.1` only.
+
+The connector's sidebar entry and settings page are part of the web client. 0.6.4 and later export `./package.json`, which the DSH web client-module graph needs to resolve the plugin; older installs can load the host half but silently miss the sidebar/settings client half. Use 0.6.5 or later.
+
+### From a release tarball (no Git needed)
+
+Download the `.tgz` from the latest release, then install it for the same profile:
+
+```sh
+dsh plugin --profile <profile> add /absolute/path/to/local-dsh-obsidian-connector-0.6.5.tgz
+```
+
+For `dsh web`:
+
+```sh
+dsh plugin --profile web add /absolute/path/to/local-dsh-obsidian-connector-0.6.5.tgz
+```
+
+You can also choose the tarball in the Plugins page.
+
+### From the GitHub source archive (no Git needed)
+
+```sh
+dsh plugin --profile <profile> add https://github.com/ytmaps/ModularOB-connectors/archive/refs/heads/main.tar.gz
+```
+
+For `dsh web`:
+
+```sh
 dsh plugin --profile web add https://github.com/ytmaps/ModularOB-connectors/archive/refs/heads/main.tar.gz
 ```
 
-Restart `dsh web`, open `http://127.0.0.1:3080/`, and enable **Obsidian connector** in **Plugins**. The sidebar entry and settings page use the same web client UI.
-
-`dsh web` runs locally on the same machine as Obsidian, so vault detection, `obsidian_file`, the Obsidian CLI, and the active note work as they do on desktop. `dsh web` listens on `127.0.0.1` only.
-
-0.6.4 exports `./package.json` so the DSH web client-module graph can resolve the plugin. Without that export, an older install can load the host half but silently miss the sidebar/settings client half.
+The archive path works without Git and without a GitHub Release. After installing, restart `dsh web` so the profile is composed again.
 
 ## Sidebar entry and master switch
 
@@ -79,7 +102,7 @@ The settings toolbar has an **Update** button. It does not require the current i
 - A release `.tgz` is preferred when present, but it is optional: the source archive is always available.
 - Personal settings are preserved. The updater copies `profile.md`, `state.json`, and `skills.json` to `$DSH_HOME/obsidian-connector/backups/update-<timestamp>/` first, and only replaces plugin code.
 - A profile customized in the settings page is stored as `profile.md` and is never replaced by the bundled default.
-- The universal updater landed in 0.6.2; the current release is 0.6.4. Users on 0.6.1 or earlier must update once manually, preferably with the archive or tarball command above; after that the button handles future releases without Git.
+- The universal updater landed in 0.6.2; the current release is 0.6.5. Users on 0.6.1 or earlier must update once manually, preferably with the archive or tarball command above; after that the button handles future releases without Git.
 
 ## Use
 

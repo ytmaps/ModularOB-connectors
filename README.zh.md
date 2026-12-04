@@ -2,7 +2,7 @@
 
 # DeepSeek Harness 的 Obsidian 连接器
 
-当前版本：**0.6.4**。
+当前版本：**0.6.5**。
 
 只做三件事：
 
@@ -12,51 +12,74 @@
 
 还有一个 `obsidian_file` 工具，让代理用仓库相对路径读取、列出、搜索、创建或更新文件。它存在的原因是：受沙箱限制的 shell 不能写会话工作区之外的文件；其余工作交给技能。
 
-## 从 GitHub 安装
+## 安装
+
+先选择与 DSH 界面一致的 profile：桌面版用 `desktop`，`dsh web` 用 `web`。
+
+### 从 GitHub 安装（推荐）
 
 ```sh
+# 桌面版
 dsh plugin --profile desktop add github:ytmaps/ModularOB-connectors
+
+# dsh web
+dsh plugin --profile web add github:ytmaps/ModularOB-connectors
+
+# 其他 profile
+dsh plugin --profile <profile> add github:ytmaps/ModularOB-connectors
 ```
 
-把 `desktop` 换成你的 DSH profile 名称。也可以在 DSH 对话里让代理安装：
+也可以在 DSH 对话里让代理安装：
 
 > 安装 Obsidian 连接器，来源 `github:ytmaps/ModularOB-connectors`。
 
 安装后打开 **插件**，启用 **Obsidian connector**；如果仓库行没有出现，重新加载一次。
 
-### 从 release 压缩包安装（不需要 Git）
-
-下载最新 release 附带的 `.tgz`，直接安装：
-
-```sh
-dsh plugin --profile desktop add /绝对路径/local-dsh-obsidian-connector-0.6.4.tgz
-```
-
-也可以在“插件”页选择该压缩包。GitHub 源码归档同样可以安装，且不需要 Git：
-
-```sh
-dsh plugin --profile desktop add https://github.com/ytmaps/ModularOB-connectors/archive/refs/heads/main.tar.gz
-```
-
 ### 配合 `dsh web` 使用
 
-`dsh web` 使用的是独立的 **`web` profile**，不是 `desktop` profile。安装时要明确指定：
+`dsh web` 是本地浏览器界面，地址为 `http://127.0.0.1:3080/`，使用独立的 `web` profile。先启动一次完成初始化，停止后安装，再重新启动：
 
 ```sh
-# 先启动一次，初始化 ~/.dsh/profiles/web，然后停止
 dsh web
 
 dsh plugin --profile web add github:ytmaps/ModularOB-connectors
 
-# 不使用 Git：
+dsh web
+```
+
+Host 与 Obsidian 在同一台电脑上运行，因此仓库发现、`obsidian_file`、Obsidian CLI 和活动笔记与桌面版一致。`dsh web` 只监听 `127.0.0.1`。
+
+连接器的左侧栏入口和设置页属于 Web 客户端。0.6.4 及之后导出了 `./package.json`，Web 的 client-module 图才能解析插件；更早的安装可能只加载 Host 半边，而静默缺少左侧栏/设置页。请使用 0.6.5 或更新版本。
+
+### 从 release 压缩包安装（不需要 Git）
+
+下载最新 release 的 `.tgz`，为对应 profile 安装：
+
+```sh
+dsh plugin --profile <profile> add /绝对路径/local-dsh-obsidian-connector-0.6.5.tgz
+```
+
+`dsh web` 使用：
+
+```sh
+dsh plugin --profile web add /绝对路径/local-dsh-obsidian-connector-0.6.5.tgz
+```
+
+也可以在“插件”页直接选择压缩包。
+
+### 从 GitHub 源码归档安装（不需要 Git）
+
+```sh
+dsh plugin --profile <profile> add https://github.com/ytmaps/ModularOB-connectors/archive/refs/heads/main.tar.gz
+```
+
+`dsh web` 使用：
+
+```sh
 dsh plugin --profile web add https://github.com/ytmaps/ModularOB-connectors/archive/refs/heads/main.tar.gz
 ```
 
-重新启动 `dsh web`，打开 `http://127.0.0.1:3080/`，在 **插件** 中启用 **Obsidian connector**。左侧栏入口和设置页使用同一套 Web 客户端 UI。
-
-`dsh web` 与 Obsidian 运行在同一台电脑上，因此仓库发现、`obsidian_file`、Obsidian CLI 和活动笔记与桌面版一致。`dsh web` 只监听 `127.0.0.1`。
-
-0.6.4 导出了 `./package.json`，Web 的 client-module 图才能解析插件。缺少这个导出时，旧安装可能只加载 Host 半边，而静默缺少左侧栏/设置页的客户端半边。
+源码归档不需要 Git，也不需要 GitHub Release。安装后重启 `dsh web`，让 profile 重新组合。
 
 ## 左侧栏入口与总开关
 
@@ -79,7 +102,7 @@ dsh plugin --profile web add https://github.com/ytmaps/ModularOB-connectors/arch
 - 有 release `.tgz` 时优先使用，但不是必需；源码归档始终可用。
 - 个人设置会保留。更新前会把 `profile.md`、`state.json`、`skills.json` 复制到 `$DSH_HOME/obsidian-connector/backups/update-<时间戳>/`，更新只替换插件代码。
 - 在设置页自定义过的 profile 保存为 `profile.md`，不会被新版内置默认值覆盖。
-- 通用更新器从 0.6.2 开始；当前版本是 0.6.4。0.6.1 及更早用户需要先手动更新一次，建议直接用上面的源码归档或压缩包命令；之后即可不依赖 Git 一键更新。
+- 通用更新器从 0.6.2 开始；当前版本是 0.6.5。0.6.1 及更早用户需要先手动更新一次，建议直接用上面的源码归档或压缩包命令；之后即可不依赖 Git 一键更新。
 
 ## 使用
 
