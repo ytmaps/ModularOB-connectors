@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-obsidian-connector",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "private": false,
   "description": "Obsidian connector: official connector skills plus a per-conversation vault picker for DeepSeek Harness.",
   "type": "module",
@@ -51,8 +51,5 @@
   "homepage": "https://github.com/ytmaps/ModularOB-connectors#readme",
   "bugs": {
     "url": "https://github.com/ytmaps/ModularOB-connectors/issues"
-  },
-  "dependencies": {
-    "yaml": "^2.9.1"
   }
 }
