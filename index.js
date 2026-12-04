@@ -11,6 +11,7 @@ import { registerVaultApi } from './lib/api.js'
 import { createObsidianService } from './lib/obsidian.js'
 import { createProfileStore } from './lib/profile.js'
 import { createSkillManager } from './lib/skills.js'
+import { createUpdater } from './lib/update.js'
 import { registerObsidianFileTool } from './lib/tool.js'
 
 /** Bundle row id. */
@@ -28,6 +29,11 @@ export function apply(ctx, config) {
   const profile = createProfileStore()
   const skillManager = createSkillManager(ctx, {
     stateFile: path.join(path.dirname(obsidian.stateFile), 'skills.json'),
+  })
+  const updater = createUpdater({
+    getPluginManager: () => ctx.get('pluginManager'),
+    stateDir: path.dirname(obsidian.stateFile),
+    logger: ctx.logger,
   })
   // Active-note snapshots, refreshed once at the start of each turn.
   const activeNotes = new Map()
@@ -122,7 +128,7 @@ export function apply(ctx, config) {
 
   ctx.inject(['webServer', 'connection'], (webCtx) => {
     webCtx.effect(
-      () => registerVaultApi(webCtx, obsidian, { connection: webCtx.connection, profile, skills: skillManager }),
+      () => registerVaultApi(webCtx, obsidian, { connection: webCtx.connection, profile, skills: skillManager, updater }),
       'obsidian-connector: vault api',
     )
   })

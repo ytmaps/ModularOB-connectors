@@ -165,7 +165,11 @@ test('vault API authenticates and dispatches', async () => {
         return skillState
       },
     }
-    registerVaultApi(ctx, service, { connection, profile, skills })
+    const updater = {
+      check: async () => ({ supported: true, currentVersion: '0.6.0', latestVersion: '0.6.1', updateAvailable: true }),
+      apply: async () => ({ supported: true, currentVersion: '0.6.0', latestVersion: '0.6.1', updateAvailable: true, result: { changed: true } }),
+    }
+    registerVaultApi(ctx, service, { connection, profile, skills, updater })
     assert.equal(route.path, API_PATH)
 
     const call = async (payload, headers = { host: '127.0.0.1:1', authorization: 'Bearer ok' }) => {
@@ -224,6 +228,11 @@ test('vault API authenticates and dispatches', async () => {
     const toggledSkill = await call({ method: 'skills.setEnabled', params: { name: 'obsidian-markdown', enabled: false } })
     assert.equal(toggledSkill.body.value.skills[0].enabled, false)
     assert.equal(toggledSkill.body.value.enabledCount, 0)
+
+    const update = await call({ method: 'update.check' })
+    assert.equal(update.body.value.updateAvailable, true)
+    const applied = await call({ method: 'update.apply' })
+    assert.equal(applied.body.value.result.changed, true)
 
     const preferences = await call({ method: 'settings.get' })
     assert.equal(preferences.body.value.activeNote, true)

@@ -33,6 +33,15 @@ dsh plugin --profile desktop add github:ytmaps/ModularOB-connectors
 
 这是功能开关，不是卸载。若要真正卸载 DSH bundle，请到“设置 → 插件”里关闭对应 bundle。
 
+## 一键更新
+
+设置页工具栏有 **更新** 按钮。它会检查 GitHub 仓库的最新提交和 package.json 版本，然后让 DSH 的插件管理器安装该固定提交。
+
+- 仅 GitHub Git 安装支持自更新。本地链接的开发副本会提示不可用；请从 GitHub 安装后使用该按钮。
+- 个人设置会保留。更新前会把 `profile.md`、`state.json`、`skills.json` 复制到 `$DSH_HOME/obsidian-connector/backups/update-<时间戳>/`，更新只替换插件代码。
+- 在设置页自定义过的 profile 保存为 `profile.md`，不会被新版内置默认值覆盖。
+- 0.6.0 之前的版本还没有这个按钮；先用安装命令或“插件”页手动更新一次，之后即可使用一键更新。
+
 ## 使用
 
 1. 安装 bundle 并打开一个对话。

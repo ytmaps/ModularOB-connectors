@@ -112,6 +112,15 @@ window.__ModuleLoader__.load({
       'profile.enabledOn': 'Connector enabled.',
       'profile.enabledOff': 'Connector disabled. The settings page stays available so you can re-enable it.',
       'profile.enabledFailed': 'Could not change the connector state.',
+      'profile.update': 'Update',
+      'profile.updating': 'Updating…',
+      'profile.updateHint': 'Check GitHub and update the connector; personal settings are preserved.',
+      'profile.updateLatest': 'Already up to date ({version}).',
+      'profile.updateUnsupported': 'One-click update is available only for a GitHub Git install: {reason}',
+      'profile.updateConfirm': 'Update to {latest}? Only plugin code is replaced; profile.md, state.json, and skills.json are preserved and backed up.',
+      'profile.updateStarted': 'Update to {version} started; the page will refresh when it finishes.',
+      'profile.updateMayHaveStarted': 'The update may have started; refresh the page shortly.',
+      'profile.updateFailed': 'Could not check or apply the update.',
       'profile.activeNote': 'Read the active note',
       'profile.activeNoteFailed': 'Could not save the active-note setting.',
       'profile.sourceMode': 'Source',
@@ -224,6 +233,15 @@ window.__ModuleLoader__.load({
       'profile.enabledOn': '连接器已启用。',
       'profile.enabledOff': '连接器已关闭；设置页仍保留，可随时重新开启。',
       'profile.enabledFailed': '无法切换连接器状态。',
+      'profile.update': '更新',
+      'profile.updating': '更新中…',
+      'profile.updateHint': '从 GitHub 检查并更新连接器；个人设置会保留。',
+      'profile.updateLatest': '已是最新版本（{version}）。',
+      'profile.updateUnsupported': '一键更新仅支持 GitHub Git 安装：{reason}',
+      'profile.updateConfirm': '更新到 {latest}？只替换插件代码，profile.md、state.json、skills.json 等个人设置会保留并备份。',
+      'profile.updateStarted': '已开始更新到 {version}；完成后页面会刷新。',
+      'profile.updateMayHaveStarted': '更新可能已开始；请稍后刷新页面。',
+      'profile.updateFailed': '检查或执行更新失败。',
       'profile.activeNote': '读取当前活动笔记',
       'profile.activeNoteFailed': '无法保存活动笔记设置。',
       'profile.sourceMode': '源码',
@@ -889,6 +907,7 @@ window.__ModuleLoader__.load({
       const [skillsData, setSkillsData] = useState(null)
       const [skillsError, setSkillsError] = useState(false)
       const [skillsPending, setSkillsPending] = useState(() => new Set())
+      const [updatePending, setUpdatePending] = useState(false)
       const [picker, setPicker] = useState(null)
       const alive = useRef(true)
 
@@ -1027,6 +1046,44 @@ window.__ModuleLoader__.load({
         })
       }
 
+      const runUpdate = () => {
+        if (updatePending) return
+        setUpdatePending(true)
+        setNotice(null)
+        let applying = false
+        callApi('update.check')
+          .then(info => {
+            if (!alive.current) return null
+            if (!info.supported) {
+              setNotice({ kind: 'error', text: t('profile.updateUnsupported', { reason: info.reason ?? '' }) })
+              return null
+            }
+            if (!info.updateAvailable) {
+              setNotice({ kind: 'success', text: t('profile.updateLatest', { version: info.currentVersion }) })
+              return null
+            }
+            if (!window.confirm(t('profile.updateConfirm', { latest: info.latestVersion }))) return null
+            applying = true
+            setNotice({ kind: 'success', text: t('profile.updateStarted', { version: info.latestVersion }) })
+            return callApi('update.apply')
+          })
+          .then(result => {
+            if (result === null || result === undefined || !alive.current) return
+            setNotice({ kind: 'success', text: t('profile.updateStarted', { version: result.latestVersion ?? '' }) })
+            setTimeout(() => { window.location.reload() }, 2500)
+          })
+          .catch(error => {
+            if (!alive.current) return
+            if (applying) {
+              setNotice({ kind: 'error', text: t('profile.updateMayHaveStarted') })
+              setTimeout(() => { window.location.reload() }, 5000)
+              return
+            }
+            setNotice({ kind: 'error', text: error instanceof Error && error.message.length > 0 ? error.message : t('profile.updateFailed') })
+          })
+          .finally(() => { if (alive.current) setUpdatePending(false) })
+      }
+
       const toggleEnabled = (enabled) => {
         const previous = settings
         setSettings(value => ({ ...value, enabled }))
@@ -1123,6 +1180,7 @@ window.__ModuleLoader__.load({
           h('option', { key: 'none', value: '' }, t('profile.validationVaultNone')),
           ...vaults.filter(vault => vault.exists).map(vault => h('option', { key: vault.id, value: vault.id }, vault.label ?? vault.path)),
         ]),
+        h('button', { key: 'update', type: 'button', className: 'dsoc-btn', disabled: Boolean(updatePending), title: t('profile.updateHint'), onClick: runUpdate }, updatePending ? t('profile.updating') : t('profile.update')),
         h('button', { key: 'source', type: 'button', className: 'dsoc-btn', onClick: sourceMode ? exitSource : enterSource }, sourceMode ? t('profile.formMode') : t('profile.sourceMode')),
         h('button', { key: 'reset', type: 'button', className: 'dsoc-btn', disabled: Boolean(pending), onClick: resetDefault }, t('profile.reset')),
         h('button', { key: 'save', type: 'button', className: 'dsoc-btn dsoc-btn--primary', disabled: Boolean(pending) || (!sourceMode && draft === null), onClick: sourceMode ? saveSource : save }, t('profile.save')),

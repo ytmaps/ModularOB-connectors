@@ -33,6 +33,15 @@ The settings page starts with an **Enabled** switch:
 
 This is a functional switch, not an uninstall. To unload the DSH bundle itself, use Settings → Plugins and disable the bundle there.
 
+## One-click update
+
+The settings toolbar has an **Update** button. It checks the GitHub repository for the latest commit and package version, then asks DSH's plugin manager to install that pinned commit.
+
+- Only GitHub Git installs can self-update. A linked development checkout reports that one-click update is unavailable; install from GitHub to use the button.
+- Personal settings are preserved. The updater copies `profile.md`, `state.json`, and `skills.json` to `$DSH_HOME/obsidian-connector/backups/update-<timestamp>/` first, and only replaces plugin code.
+- A profile customized in the settings page is stored as `profile.md` and is never replaced by the bundled default.
+- Users on a version older than 0.6.0 do not have this button yet; update once with the install command or from the Plugins page, then use the button for later releases.
+
 ## Use
 
 1. Install the bundle and open a conversation.
