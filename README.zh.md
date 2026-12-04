@@ -22,6 +22,20 @@ dsh plugin --profile desktop add github:ytmaps/ModularOB-connectors
 
 安装后打开 **插件**，启用 **Obsidian connector**；如果仓库行没有出现，重新加载一次。
 
+### 从 release 压缩包安装（不需要 Git）
+
+下载最新 release 附带的 `.tgz`，直接安装：
+
+```sh
+dsh plugin --profile desktop add /绝对路径/local-dsh-obsidian-connector-0.6.2.tgz
+```
+
+也可以在“插件”页选择该压缩包。GitHub 源码归档同样可以安装，且不需要 Git：
+
+```sh
+dsh plugin --profile desktop add https://github.com/ytmaps/ModularOB-connectors/archive/refs/heads/main.tar.gz
+```
+
 ## 左侧栏入口与总开关
 
 左侧栏现在会在“插件”“自动化任务”旁边显示 **Obsidian 连接器** 行（英文界面为 **Obsidian Connector**）。点击后会在主区域打开连接器的分页设置页，不必再绕到“设置 → 插件”。
@@ -35,12 +49,15 @@ dsh plugin --profile desktop add github:ytmaps/ModularOB-connectors
 
 ## 一键更新
 
-设置页工具栏有 **更新** 按钮。它会检查 GitHub 仓库的最新提交和 package.json 版本，然后让 DSH 的插件管理器安装该固定提交。
+设置页工具栏有 **更新** 按钮，不要求当前安装是 Git：
 
-- 仅 GitHub Git 安装支持自更新。本地链接的开发副本会提示不可用；请从 GitHub 安装后使用该按钮。
+- 它会读取 GitHub 最新 release，优先使用其中的 `.tgz` 资产，通过 DSH 插件管理器安装。Git、压缩包、registry、本地路径、链接安装都可以用。
+- 如果最新 release 没有压缩包资产，会回退到 GitHub 最新提交的源码归档；pnpm 可以直接处理该归档，**不需要 Git 二进制，也不要求当前是 Git 安装**。
+- 更新可能把安装源切换为 release 压缩包，但不会修改个人设置。
+- 有 release `.tgz` 时优先使用，但不是必需；源码归档始终可用。
 - 个人设置会保留。更新前会把 `profile.md`、`state.json`、`skills.json` 复制到 `$DSH_HOME/obsidian-connector/backups/update-<时间戳>/`，更新只替换插件代码。
 - 在设置页自定义过的 profile 保存为 `profile.md`，不会被新版内置默认值覆盖。
-- 0.6.0 之前的版本还没有这个按钮；先用安装命令或“插件”页手动更新一次，之后即可使用一键更新。
+- 通用更新器从 0.6.2 开始。0.6.1 及更早用户需要先手动更新一次，建议直接用上面的源码归档或压缩包命令；之后即可不依赖 Git 一键更新。
 
 ## 使用
 

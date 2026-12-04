@@ -22,6 +22,20 @@ Replace `desktop` with your DSH profile name. You can also ask a DSH conversatio
 
 Then open **Plugins**, enable **Obsidian connector**, and reload once if the vault row does not appear.
 
+### Install from a release tarball (no Git needed)
+
+Download the `.tgz` attached to the latest release and install it directly:
+
+```sh
+dsh plugin --profile desktop add /absolute/path/to/local-dsh-obsidian-connector-0.6.2.tgz
+```
+
+Or choose the tarball in the Plugins page. The GitHub source archive works too, without Git:
+
+```sh
+dsh plugin --profile desktop add https://github.com/ytmaps/ModularOB-connectors/archive/refs/heads/main.tar.gz
+```
+
 ## Sidebar entry and master switch
 
 The left sidebar shows an **Obsidian Connector** row next to Plugins and Automation. The row label follows the UI language: English shows **Obsidian Connector**, Chinese shows **Obsidian 连接器**. It opens this connector's tabbed settings page in the main column, so you do not have to go through Settings → Plugins.
@@ -35,12 +49,15 @@ This is a functional switch, not an uninstall. To unload the DSH bundle itself, 
 
 ## One-click update
 
-The settings toolbar has an **Update** button. It checks the GitHub repository for the latest commit and package version, then asks DSH's plugin manager to install that pinned commit.
+The settings toolbar has an **Update** button. It does not require the current install to be Git:
 
-- Only GitHub Git installs can self-update. A linked development checkout reports that one-click update is unavailable; install from GitHub to use the button.
+- It reads the latest GitHub release, prefers its `.tgz` asset, and installs it through DSH's plugin manager. This works for Git, tarball, registry, local-path, and linked installs.
+- If the latest release has no tarball asset, it falls back to GitHub's source archive at the latest commit. pnpm handles that archive, so **no Git binary or Git install is required**.
+- The update may switch the install source to the release tarball, but it never changes personal settings.
+- A release `.tgz` is preferred when present, but it is optional: the source archive is always available.
 - Personal settings are preserved. The updater copies `profile.md`, `state.json`, and `skills.json` to `$DSH_HOME/obsidian-connector/backups/update-<timestamp>/` first, and only replaces plugin code.
 - A profile customized in the settings page is stored as `profile.md` and is never replaced by the bundled default.
-- Users on a version older than 0.6.0 do not have this button yet; update once with the install command or from the Plugins page, then use the button for later releases.
+- The universal updater starts in 0.6.2. Users on 0.6.1 or earlier must update once manually, preferably with the archive or tarball command above; after that the button handles future releases without Git.
 
 ## Use
 

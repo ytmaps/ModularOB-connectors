@@ -22,11 +22,16 @@ async function setup() {
     update: 'git',
     source: `github:ytmaps/ModularOB-connectors#${OLD_SHA}`,
   }
+  const installs = []
   const manager = {
     async listBundles() { return [bundle] },
     async updateBundle(name, version, options) {
       calls.push({ name, version, options })
       return { changed: true, application: 'applied', stage: 'install', target: name }
+    },
+    async installBundle(spec, options) {
+      installs.push({ spec, options })
+      return { changed: true, application: 'applied', stage: 'install', target: PACKAGE_NAME }
     },
   }
   const fetchImpl = async (url) => {
@@ -34,7 +39,7 @@ async function setup() {
     if (url.endsWith('/package.json')) return { ok: true, status: 200, json: async () => ({ version: '0.6.1' }) }
     return { ok: false, status: 404, json: async () => ({}) }
   }
-  return { stateDir, manager, bundle, calls, fetchImpl, cleanup: () => fsp.rm(stateDir, { recursive: true, force: true }) }
+  return { stateDir, manager, bundle, calls, installs, fetchImpl, cleanup: () => fsp.rm(stateDir, { recursive: true, force: true }) }
 }
 
 test('compareVersions orders numeric versions', () => {
@@ -90,14 +95,74 @@ test('reports no update when the remote version is not newer', async () => {
   }
 })
 
-test('reports unsupported installs without touching state', async () => {
-  const { stateDir, bundle, cleanup } = await setup()
+test('updates a non-Git install from the latest release tarball', async () => {
+  const { stateDir, manager, bundle, installs, cleanup } = await setup()
   try {
     bundle.update = undefined
-    const updater = createUpdater({ getPluginManager: () => ({ listBundles: async () => [bundle] }), stateDir })
+    bundle.source = 'link:/Users/me/dev/dsh-obsidian-connector'
+    const fetchImpl = async (url) => {
+      if (url.endsWith('/releases/latest')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            tag_name: 'v0.6.2',
+            assets: [{ name: 'obsidian-connector.tgz', browser_download_url: 'https://example.com/obsidian-connector.tgz' }],
+          }),
+        }
+      }
+      return { ok: false, status: 404, json: async () => ({}) }
+    }
+    const updater = createUpdater({ getPluginManager: () => manager, stateDir, fetchImpl })
+    const info = await updater.check()
+    assert.equal(info.supported, true)
+    assert.equal(info.mode, 'tarball')
+    assert.equal(info.latestVersion, '0.6.2')
+    assert.equal(info.assetUrl, 'https://example.com/obsidian-connector.tgz')
+    const applied = await updater.apply()
+    assert.equal(installs.length, 1)
+    assert.equal(installs[0].spec, 'https://example.com/obsidian-connector.tgz')
+    assert.equal(installs[0].options.enabled, true)
+    assert.equal(installs[0].options.expected.name, PACKAGE_NAME)
+    assert.equal(installs[0].options.expected.version, '0.6.2')
+    assert.equal(applied.backupDir !== null, true)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('falls back to the GitHub source archive when the release has no tarball', async () => {
+  const { stateDir, manager, bundle, installs, cleanup } = await setup()
+  try {
+    bundle.update = undefined
+    bundle.source = 'link:/Users/me/dev/dsh-obsidian-connector'
+    const fetchImpl = async (url) => {
+      if (url.endsWith('/releases/latest')) return { ok: false, status: 404, json: async () => ({}) }
+      if (url.includes('/commits')) return { ok: true, status: 200, json: async () => [{ sha: SHA }] }
+      if (url.endsWith('/package.json')) return { ok: true, status: 200, json: async () => ({ version: '0.6.2' }) }
+      return { ok: false, status: 404, json: async () => ({}) }
+    }
+    const updater = createUpdater({ getPluginManager: () => manager, stateDir, fetchImpl })
+    const info = await updater.check()
+    assert.equal(info.supported, true)
+    assert.equal(info.mode, 'archive')
+    assert.equal(info.updateAvailable, true)
+    assert.equal(info.assetUrl, `https://github.com/ytmaps/ModularOB-connectors/archive/${SHA}.tar.gz`)
+    await updater.apply()
+    assert.equal(installs.length, 1)
+    assert.equal(installs[0].spec, info.assetUrl)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('reports a missing plugin manager without touching state', async () => {
+  const { stateDir, cleanup } = await setup()
+  try {
+    const updater = createUpdater({ getPluginManager: () => undefined, stateDir })
     const info = await updater.check()
     assert.equal(info.supported, false)
-    assert.match(info.reason, /not a GitHub Git install/)
+    assert.match(info.reason, /plugin manager/i)
   } finally {
     await cleanup()
   }
