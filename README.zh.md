@@ -2,6 +2,8 @@
 
 # DeepSeek Harness 的 Obsidian 连接器
 
+当前版本：**0.6.4**。
+
 只做三件事：
 
 1. **原生模型菜单里的仓库选择器。** 列表来自 Obsidian 自己的仓库注册表（`obsidian.json`），选择按对话保存。
@@ -27,7 +29,7 @@ dsh plugin --profile desktop add github:ytmaps/ModularOB-connectors
 下载最新 release 附带的 `.tgz`，直接安装：
 
 ```sh
-dsh plugin --profile desktop add /绝对路径/local-dsh-obsidian-connector-0.6.2.tgz
+dsh plugin --profile desktop add /绝对路径/local-dsh-obsidian-connector-0.6.4.tgz
 ```
 
 也可以在“插件”页选择该压缩包。GitHub 源码归档同样可以安装，且不需要 Git：
@@ -57,7 +59,7 @@ dsh plugin --profile desktop add https://github.com/ytmaps/ModularOB-connectors/
 - 有 release `.tgz` 时优先使用，但不是必需；源码归档始终可用。
 - 个人设置会保留。更新前会把 `profile.md`、`state.json`、`skills.json` 复制到 `$DSH_HOME/obsidian-connector/backups/update-<时间戳>/`，更新只替换插件代码。
 - 在设置页自定义过的 profile 保存为 `profile.md`，不会被新版内置默认值覆盖。
-- 通用更新器从 0.6.2 开始。0.6.1 及更早用户需要先手动更新一次，建议直接用上面的源码归档或压缩包命令；之后即可不依赖 Git 一键更新。
+- 通用更新器从 0.6.2 开始；当前版本是 0.6.4。0.6.1 及更早用户需要先手动更新一次，建议直接用上面的源码归档或压缩包命令；之后即可不依赖 Git 一键更新。
 
 ## 使用
 
