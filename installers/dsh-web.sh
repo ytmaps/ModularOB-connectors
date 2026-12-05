@@ -10,7 +10,9 @@ fi
 export PATH
 
 VAULT="${DSH_VAULT_PATH:-$(pwd)}"
-LOG="$HOME/.dsh/dsh-web.log"
+STATE_DIR="${DSH_HOME:-$HOME/.dsh}/obsidian-web"
+mkdir -p "$STATE_DIR"
+LOG="$STATE_DIR/web.log"
 URL=""
 
 echo "== DSH Web installer =="
@@ -54,28 +56,21 @@ echo "PROGRESS 50 安装 ModularOB Connectors"
 if [ -n "${DSH_CONNECTOR_TARBALL:-}" ] && [ -f "$DSH_CONNECTOR_TARBALL" ]; then
   dsh plugin --profile web add "$DSH_CONNECTOR_TARBALL" --loglevel=error
 else
-  dsh plugin --profile web add modularob-connectors@0.6.7 --registry="${DSH_NPM_REGISTRY:-https://registry.npmmirror.com/}" --loglevel=error ||
-    dsh plugin --profile web add modularob-connectors@0.6.7 --registry=https://registry.npmjs.org/ --loglevel=error
+  dsh plugin --profile web add modularob-connectors@0.6.8 --registry="${DSH_NPM_REGISTRY:-https://registry.npmmirror.com/}" --loglevel=error ||
+    dsh plugin --profile web add modularob-connectors@0.6.8 --registry=https://registry.npmjs.org/ --loglevel=error
 fi
 # Only retire the legacy name after the replacement installed successfully.
-if grep -q '"@local/dsh-obsidian-connector"' "$HOME/.dsh/profiles/web/package.json" 2>/dev/null; then
+if grep -q '"@local/dsh-obsidian-connector"' "${DSH_HOME:-$HOME/.dsh}/profiles/web/package.json" 2>/dev/null; then
   dsh plugin --profile web remove @local/dsh-obsidian-connector
 fi
 echo "PROGRESS 70 ModularOB 已安装"
 
 echo "PROGRESS 75 启动 DSH Web"
-# 4. stop old 3080 server and start a fresh one
-if command -v lsof >/dev/null 2>&1; then
-  PIDS=$(lsof -tiTCP:3080 -sTCP:LISTEN 2>/dev/null || true)
-  if [ -n "$PIDS" ]; then
-    kill $PIDS 2>/dev/null || true
-    sleep 1
-  fi
-fi
-
+# Let DSH bind an OS-assigned port; never stop a desktop or unrelated process.
+rm -f "$STATE_DIR/url"
 : > "$LOG"
-nohup dsh web --no-open > "$LOG" 2>&1 &
-echo $! > "$HOME/.dsh/dsh-web.pid"
+nohup dsh web --host 127.0.0.1 --port 0 --no-open > "$LOG" 2>&1 &
+echo $! > "$STATE_DIR/pid"
 
 i=0
 while [ "$i" -lt 60 ]; do
@@ -90,7 +85,7 @@ if [ -z "$URL" ]; then
   tail -n 30 "$LOG" || true
   exit 1
 fi
-printf '%s\n' "$URL" > "$HOME/.dsh/dsh-web.url"
+printf '%s\n' "$URL" > "$STATE_DIR/url"
 echo "URL: $URL"
 echo "PROGRESS 90 已获取 token URL"
 

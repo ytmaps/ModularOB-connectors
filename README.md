@@ -2,7 +2,7 @@ English | [简体中文](README.zh.md)
 
 # ModularOB Connectors for DeepSeek Harness
 
-Current release: **0.6.7**.
+Current release: **0.6.8**.
 
 Three things, nothing else:
 
@@ -52,14 +52,16 @@ Then open **Plugins**, enable **Obsidian connector**, and reload once if the vau
 
 ### Use with `dsh web`
 
-`dsh web` is the local browser UI at `http://127.0.0.1:3080/` and uses a separate `web` profile. Initialize it, stop it, install, then restart:
+`dsh web` uses a separate `web` profile. CLI Commander starts it with `--host 127.0.0.1 --port 0 --no-open`: the OS assigns a free port, so Desktop can stay open. It records the actual token URL under `~/.dsh/obsidian-web/url` and verifies authentication before reusing it. Legacy port 3080 URLs are ignored; no process is terminated.
+
+[Official CLI flags](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/cli-help.md) also support a chosen port, for example `dsh web --port 3081`. For manual setup:
 
 ```sh
-dsh web
+dsh web --host 127.0.0.1 --port 0 --no-open
 
 dsh plugin --profile web add modularob-connectors
 
-dsh web
+dsh web --host 127.0.0.1 --port 0 --no-open
 ```
 
 The host runs on the same machine as Obsidian, so vault discovery, `obsidian_file`, the Obsidian CLI, and the active note work as they do in the desktop app. `dsh web` listens on `127.0.0.1` only.
@@ -71,13 +73,13 @@ The connector's sidebar entry and settings page are part of the web client. 0.6.
 Download the `.tgz` from the latest release, then install it for the same profile:
 
 ```sh
-dsh plugin --profile <profile> add /absolute/path/to/modularob-connectors-0.6.7.tgz
+dsh plugin --profile <profile> add /absolute/path/to/modularob-connectors-0.6.8.tgz
 ```
 
 For `dsh web`:
 
 ```sh
-dsh plugin --profile web add /absolute/path/to/modularob-connectors-0.6.7.tgz
+dsh plugin --profile web add /absolute/path/to/modularob-connectors-0.6.8.tgz
 ```
 
 You can also choose the tarball in the Plugins page.
@@ -117,7 +119,7 @@ The settings toolbar has an **Update** button. It does not require the current i
 - A release `.tgz` is preferred when present, but it is optional: the source archive is always available.
 - Personal settings are preserved. The updater copies `profile.md`, `state.json`, and `skills.json` to `$DSH_HOME/obsidian-connector/backups/update-<timestamp>/` first, and only replaces plugin code.
 - A profile customized in the settings page is stored as `profile.md` and is never replaced by the bundled default.
-- The universal updater landed in 0.6.2; the current release is 0.6.7. Users on 0.6.1 or earlier must update once manually, preferably with the archive or tarball command above; after that the button handles future releases without Git.
+- The universal updater landed in 0.6.2; the current release is 0.6.8. Users on 0.6.1 or earlier must update once manually, preferably with the archive or tarball command above; after that the button handles future releases without Git.
 
 ## Use
 

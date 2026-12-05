@@ -1,8 +1,11 @@
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $OutputEncoding = [Console]::OutputEncoding
-$log = Join-Path $HOME '.dsh\dsh-web.log'
-$err = Join-Path $HOME '.dsh\dsh-web.err.log'
+$dshHome = if ($env:DSH_HOME) { $env:DSH_HOME } else { Join-Path $HOME '.dsh' }
+$stateDir = Join-Path $dshHome 'obsidian-web'
+New-Item -ItemType Directory -Force -Path $stateDir | Out-Null
+$log = Join-Path $stateDir 'web.log'
+$err = Join-Path $stateDir 'web.err.log'
 $url = ''
 
 Write-Host '== DSH Web installer =='
@@ -38,14 +41,14 @@ Write-Host 'PROGRESS 45 DSH CLI 已就绪'
 
 Write-Host 'PROGRESS 50 安装 ModularOB Connectors'
 # Install the bundled package without a network request, or use npm registries.
-$webPackage = Join-Path $HOME '.dsh\profiles\web\package.json'
+$webPackage = Join-Path $dshHome 'profiles\web\package.json'
 if ($env:DSH_CONNECTOR_TARBALL -and (Test-Path $env:DSH_CONNECTOR_TARBALL)) {
   & dsh plugin --profile web add $env:DSH_CONNECTOR_TARBALL --loglevel=error
 } else {
   $registry = if ($env:DSH_NPM_REGISTRY) { $env:DSH_NPM_REGISTRY } else { 'https://registry.npmmirror.com/' }
-  & dsh plugin --profile web add modularob-connectors@0.6.7 "--registry=$registry" --loglevel=error
+  & dsh plugin --profile web add modularob-connectors@0.6.8 "--registry=$registry" --loglevel=error
   if ($LASTEXITCODE -ne 0) {
-    & dsh plugin --profile web add modularob-connectors@0.6.7 --registry=https://registry.npmjs.org/ --loglevel=error
+    & dsh plugin --profile web add modularob-connectors@0.6.8 --registry=https://registry.npmjs.org/ --loglevel=error
   }
 }
 if ($LASTEXITCODE -ne 0) { throw 'Connector installation failed; existing plugin preserved' }
@@ -56,16 +59,15 @@ if (Select-String -Path $webPackage -Pattern '"@local/dsh-obsidian-connector"' -
 Write-Host 'PROGRESS 70 ModularOB 已安装'
 
 Write-Host 'PROGRESS 75 启动 DSH Web'
-# 5. restart 3080
-Get-NetTCPConnection -LocalPort 3080 -State Listen -ErrorAction SilentlyContinue |
-  ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
-
+# Let DSH bind an OS-assigned port; leave other processes running.
+Remove-Item (Join-Path $stateDir 'url') -ErrorAction SilentlyContinue
 Remove-Item $log, $err -ErrorAction SilentlyContinue
 $dsh = (Get-Command dsh).Source
 # dsh is usually dsh.cmd; launch it through cmd.exe for reliable redirection.
-$cmdLine = '/c ""' + $dsh + '" web --no-open"'
-Start-Process -FilePath 'cmd.exe' -ArgumentList $cmdLine `
-  -RedirectStandardOutput $log -RedirectStandardError $err -WindowStyle Hidden | Out-Null
+$cmdLine = '/c ""' + $dsh + '" web --host 127.0.0.1 --port 0 --no-open"'
+$serverProcess = Start-Process -FilePath 'cmd.exe' -ArgumentList $cmdLine `
+  -RedirectStandardOutput $log -RedirectStandardError $err -WindowStyle Hidden -PassThru
+Set-Content -Path (Join-Path $stateDir 'pid') -Value $serverProcess.Id
 
 for ($i = 0; $i -lt 60; $i++) {
   if (Test-Path $log) {
@@ -80,7 +82,7 @@ if (-not $url) {
   if (Test-Path $log) { Get-Content $log }
   exit 1
 }
-Set-Content -Path (Join-Path $HOME '.dsh\dsh-web.url') -Value $url
+Set-Content -Path (Join-Path $stateDir 'url') -Value $url
 Write-Host "URL: $url"
 Write-Host 'PROGRESS 90 已获取 token URL'
 

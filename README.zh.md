@@ -2,7 +2,7 @@
 
 # DeepSeek Harness 的 ModularOB 连接器
 
-当前版本：**0.6.7**。
+当前版本：**0.6.8**。
 
 只做三件事：
 
@@ -52,14 +52,16 @@ dsh plugin --profile web add https://codeload.github.com/ytmaps/ModularOB-connec
 
 ### 配合 `dsh web` 使用
 
-`dsh web` 是本地浏览器界面，地址为 `http://127.0.0.1:3080/`，使用独立的 `web` profile。先启动一次完成初始化，停止后安装，再重新启动：
+`dsh web` 使用独立的 `web` profile。CLI Commander 以 `--host 127.0.0.1 --port 0 --no-open` 启动，由系统分配空闲端口，可与桌面端同时运行。实际 token URL 保存在 `~/.dsh/obsidian-web/url`，重用前验证认证结果；旧的 3080 地址会被忽略，不再停止其他进程。
+
+[官方 CLI 参数](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/cli-help.md)也支持指定端口，如 `dsh web --port 3081`。手动安装示例：
 
 ```sh
-dsh web
+dsh web --host 127.0.0.1 --port 0 --no-open
 
 dsh plugin --profile web add modularob-connectors
 
-dsh web
+dsh web --host 127.0.0.1 --port 0 --no-open
 ```
 
 Host 与 Obsidian 在同一台电脑上运行，因此仓库发现、`obsidian_file`、Obsidian CLI 和活动笔记与桌面版一致。`dsh web` 只监听 `127.0.0.1`。
@@ -71,13 +73,13 @@ Host 与 Obsidian 在同一台电脑上运行，因此仓库发现、`obsidian_f
 下载最新 release 的 `.tgz`，为对应 profile 安装：
 
 ```sh
-dsh plugin --profile <profile> add /绝对路径/modularob-connectors-0.6.7.tgz
+dsh plugin --profile <profile> add /绝对路径/modularob-connectors-0.6.8.tgz
 ```
 
 `dsh web` 使用：
 
 ```sh
-dsh plugin --profile web add /绝对路径/modularob-connectors-0.6.7.tgz
+dsh plugin --profile web add /绝对路径/modularob-connectors-0.6.8.tgz
 ```
 
 也可以在“插件”页直接选择压缩包。
@@ -117,7 +119,7 @@ dsh plugin --profile web add https://github.com/ytmaps/ModularOB-connectors/arch
 - 有 release `.tgz` 时优先使用，但不是必需；源码归档始终可用。
 - 个人设置会保留。更新前会把 `profile.md`、`state.json`、`skills.json` 复制到 `$DSH_HOME/obsidian-connector/backups/update-<时间戳>/`，更新只替换插件代码。
 - 在设置页自定义过的 profile 保存为 `profile.md`，不会被新版内置默认值覆盖。
-- 通用更新器从 0.6.2 开始；当前版本是 0.6.7。0.6.1 及更早用户需要先手动更新一次，建议直接用上面的源码归档或压缩包命令；之后即可不依赖 Git 一键更新。
+- 通用更新器从 0.6.2 开始；当前版本是 0.6.8。0.6.1 及更早用户需要先手动更新一次，建议直接用上面的源码归档或压缩包命令；之后即可不依赖 Git 一键更新。
 
 ## 使用
 
