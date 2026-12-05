@@ -1,87 +1,53 @@
 # Packaging and distribution
 
-The connector is a bundle package with no runtime dependencies.
+`modularob-connectors` is a public ESM DSH bundle with vendored YAML, no runtime dependencies and no install/prepare scripts. Keep its name consistent in package.json, cordis.patch.yml, the client module factory and plugin row key.
 
-## Name consistency
+## Validate and publish
 
-The package name appears in four places and must match:
-
-1. `package.json` → `name`
-2. `cordis.patch.yml` → the inserted row's `name`
-3. `client.js` → `window.__ModuleLoader__.load({ id: ... })`
-4. `client.js` → the `plugins.row.config` key, `<package>#<row id>`
-
-## Local install
-
-```sh
-plugin_manager install_bundle /absolute/path/to/modularob-connectors
-```
-
-A linked directory is read in place; restart the plugin row (or the harness) after changing the Host half. The composer picker is a client module and appears after the page reloads.
-
-## Publish to GitHub
-
-The repository root must be this package directory (the directory containing `package.json`), not its parent.
-
-```sh
-cd /Users/ytmaps/Documents/未命名文件夹/dsh-obsidian-connector
-git init
-git add .
-git commit -m "Obsidian connector for DeepSeek Harness"
-git branch -M main
-git remote add origin https://github.com/ytmaps/ModularOB-connectors.git
-git push -u origin main
-```
-
-If the GitHub repository already has commits, clone it, copy these files into the clone, then commit and push instead of `git init`.
-
-Install from the published repository:
-
-```sh
-dsh plugin --profile desktop add github:ytmaps/ModularOB-connectors
-```
-
-In a DSH conversation, the same install runs through the plugin manager:
-
-> Install the Obsidian connector from `github:ytmaps/ModularOB-connectors`.
-
-Then enable the bundle in **Plugins** and open the model menu to choose a vault.
-
-### Release asset (optional)
-
-```sh
-npm pack --cache /tmp/dsh-npm-cache --pack-destination /tmp
-git tag v0.6.6
-git push origin v0.6.6
-gh release create v0.6.6 /tmp/modularob-connectors-0.6.6.tgz --title v0.6.6
-```
-
-The tarball name follows the package name. The one-click updater reads `releases/latest` and picks the first `.tgz` asset, so attach the tarball to the latest release and keep the tag's version equal to `package.json`. Without an asset the updater falls back to the GitHub source archive at the latest commit.
-
-### Before making the repository public
-
-- `profile/VAULT.md` is shipped to every user. It contains your vault map and workflow; replace it with a generic example if you do not want that public. Users can edit it in the plugin settings after install.
-- The package name is `modularob-connectors`. Git installation uses the repository URL, so this name is internal. Rename it before an npm release and update `package.json`, `cordis.patch.yml`, the `client.js` factory id, and the `plugins.row.config` key (`<package>#modularob-connectors`).
-- `.gitignore` excludes `node_modules/`, npm caches, tarballs, `dist/`, and `.DS_Store`. Do not commit the local `.npm-cache`.
-
-## Pack
+Run from the repository root:
 
 ```sh
 npm test
-npm run pack:check     # prints the exact tarball contents
-npm pack               # writes modularob-connectors-<version>.tgz for this scoped name
+npm pack --cache /tmp/modularob-npm-cache --pack-destination /tmp
+npm publish /tmp/modularob-connectors-0.6.7.tgz --access public --registry=https://registry.npmjs.org/
 ```
 
-The packed list must include `index.js`, `client.js`, `lib/`, `skills/` (all `SKILL.md` and `references/` files plus `skills/LICENSE`), `profile/VAULT.md`, `cordis.patch.yml`, `locale/*.json`, `icon.svg`, `README.md`, and `docs/`. Replace `profile/VAULT.md` before packing when the published default should describe a different vault.
+Publishing requires an npm account authorized for this package (`npm login --registry=https://registry.npmjs.org/`). Never publish to a mirror. Confirm the official registry serves the intended version before announcing npm installation; mirrors may sync later.
 
-## Publish
+Commit the tested files, then create the tag on that exact commit. Verify both the tag manifest and packed manifest have the same name/version before pushing:
 
-1. Rename to a package you own, for example `@your-scope/modularob-connectors`, and update the three places above.
-2. Set `"private": false`, add `repository`, and bump `version`.
-3. Re-run the tests and pack check.
-4. `npm publish --access public`.
-5. Install by spec and verify: the bundle row is enabled, the composer dropdown lists the machine's Obsidian vaults, selecting one persists per conversation, and the agent can load `obsidian-markdown` with the `skill` tool.
+```sh
+git show HEAD:package.json
+git tag -a v0.6.7 -m 'Release 0.6.7'
+git show v0.6.7:package.json
+git push origin main refs/tags/v0.6.7
+gh release create v0.6.7 /tmp/modularob-connectors-0.6.7.tgz --verify-tag --title v0.6.7 --notes-file /tmp/modularob-release-notes.md
+```
 
-## Attribution
+Historical tags v0.6.5 and v0.6.6 were one commit behind their corresponding package versions. `sh fix-tags.sh --check` checks the known local manifests and remote commit targets; `--apply` repairs only those two tags using leases against their observed remote objects, then re-reads the remote. It never deletes releases. Historical assets should be verified separately.
 
-`skills/` contains the MIT-licensed [obsidianmd/obsidian-skills](https://github.com/obsidianmd/obsidian-skills) content. Keep `skills/LICENSE` in the package and mention the source in the README.
+## CLI Commander integration
+
+Maintain installer source here instead of editing Base64 by hand:
+
+```sh
+node scripts/patch-cli-commander.mjs /path/to/vault/.obsidian/plugins/cli-commander /tmp/modularob-connectors-0.6.7.tgz
+```
+
+This backs up main.js, embeds both platform scripts, copies the tarball and embeds its SHA256 validation. Ship main.js and the tarball together. It does not alter data.json. Reload CLI Commander after applying.
+
+The scripts install the bundled connector with no network. Without the tarball environment variable they try the exact npm version on npmmirror, then npm official. Registry settings and retry timeouts are process-local. They install the replacement before removing the legacy package; failed installation stops before starting DSH Web. No blanket `pnpm approve --all` is needed.
+
+## Verify a clean installation
+
+```sh
+dsh plugin --profile web add modularob-connectors@0.6.7 --registry=https://registry.npmmirror.com/
+# If the mirror is stale:
+dsh plugin --profile web add modularob-connectors@0.6.7 --registry=https://registry.npmjs.org/
+# Offline connector install, with DSH and pnpm already available:
+dsh plugin --profile web add /absolute/path/modularob-connectors-0.6.7.tgz
+```
+
+Restart DSH Web, confirm the connector row and vault picker load. For isolated validation, set HOME/DSH_HOME to a temporary directory rather than modifying a real profile.
+
+Keep skills/LICENSE and the MIT license. The package must contain the vendored YAML distribution, client.js, index.js, lib, skills and references, locale, icon, cordis.patch.yml and profile/VAULT.md. Review the bundled default profile before release.

@@ -147,7 +147,8 @@ test('falls back to the GitHub source archive when the release has no tarball', 
     assert.equal(info.supported, true)
     assert.equal(info.mode, 'archive')
     assert.equal(info.updateAvailable, true)
-    assert.equal(info.assetUrl, `https://github.com/ytmaps/ModularOB-connectors/archive/${SHA}.tar.gz`)
+    // 直连 codeload：github.com/archive 会二次跳转，受限网络下多一跳更易失败
+    assert.equal(info.assetUrl, `https://codeload.github.com/ytmaps/ModularOB-connectors/tar.gz/${SHA}`)
     await updater.apply()
     assert.equal(installs.length, 1)
     assert.equal(installs[0].spec, info.assetUrl)
@@ -180,4 +181,71 @@ test('rejects an invalid remote version', async () => {
   } finally {
     await cleanup()
   }
+})
+
+test('updates a registry install through the plugin manager, without GitHub', async () => {
+  const { stateDir, manager, bundle, calls, cleanup } = await setup()
+  try {
+    bundle.update = 'registry'
+    bundle.source = PACKAGE_NAME
+    const listing = {
+      status: 'listed',
+      installed: '0.6.0',
+      registry: 'https://registry.npmmirror.com/',
+      versions: [{ version: '0.6.2', bundle: true }, { version: '0.6.1', bundle: true }],
+    }
+    manager.listVersions = async () => listing
+    // GitHub must not be reached on the registry path.
+    const failingFetch = async () => {
+      throw new Error('GitHub must not be contacted for a registry install')
+    }
+    const updater = createUpdater({ getPluginManager: () => manager, stateDir, fetchImpl: failingFetch })
+    const info = await updater.check()
+    assert.equal(info.supported, true)
+    assert.equal(info.mode, 'registry')
+    assert.equal(info.latestVersion, '0.6.2')
+    assert.equal(info.updateAvailable, true)
+    await updater.apply()
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].name, PACKAGE_NAME)
+    assert.equal(calls[0].version, '0.6.2')
+  } finally {
+    await cleanup()
+  }
+})
+
+for (const listing of [
+  { status: 'listed', registry: null, versions: [] },
+  { status: 'refused', reason: 'Registry unavailable' },
+]) {
+  test(`registry ${listing.status} never falls through to GitHub`, async () => {
+    const { stateDir, manager, bundle, cleanup } = await setup()
+    try {
+      bundle.update = 'registry'
+      manager.listVersions = async () => listing
+      const updater = createUpdater({ getPluginManager: () => manager, stateDir,
+        fetchImpl: async () => assert.fail('GitHub must not be contacted') })
+      if (listing.status === 'listed') {
+        assert.equal((await updater.check()).updateAvailable, false)
+      } else {
+        await assert.rejects(updater.check, /Registry unavailable/)
+      }
+    } finally { await cleanup() }
+  })
+}
+
+test('registry updates skip prereleases and incompatible packages', async () => {
+  const { stateDir, manager, bundle, cleanup } = await setup()
+  try {
+    bundle.update = 'registry'
+    manager.listVersions = async () => ({ status: 'listed', registry: null, versions: [
+      { version: '0.9.0', bundle: true, incompatible: {} },
+      { version: '0.8.0-beta.1', bundle: true },
+      { version: '0.7.0', bundle: false },
+      { version: '0.6.1', bundle: true },
+      { version: '0.6.2', bundle: true },
+    ] })
+    const updater = createUpdater({ getPluginManager: () => manager, stateDir })
+    assert.equal((await updater.check()).latestVersion, '0.6.2')
+  } finally { await cleanup() }
 })

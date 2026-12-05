@@ -1,9 +1,12 @@
 {
   "name": "modularob-connectors",
-  "version": "0.6.6",
+  "version": "0.6.7",
   "private": false,
   "description": "ModularOB Connectors: official Obsidian connector skills plus a per-conversation vault picker for DeepSeek Harness.",
   "type": "module",
+  "engines": {
+    "node": ">=22.19.0"
+  },
   "main": "index.js",
   "exports": {
     ".": "./index.js",
@@ -54,5 +57,8 @@
   "homepage": "https://github.com/ytmaps/ModularOB-connectors#readme",
   "bugs": {
     "url": "https://github.com/ytmaps/ModularOB-connectors/issues"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
