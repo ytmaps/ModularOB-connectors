@@ -19,9 +19,13 @@ class Preflight {
     async checkNode() {}
 }
 class Plugin {
+    async onload() {
+    }
     readDshWebUrl() { return require('./dsh-web-runtime.cjs').readUrl(); }
     async isDshWebRunning() { return false; }
-    async openInDshWebViewer() {}
+    async openInDshWebViewer(url) {
+    }
+    async openDshWeb() {}
     async install() {
         this._dshInstalling = true;
         const options={ env: { ...process.env, DSH_VAULT_PATH: vaultPath, DSH_UPDATE: options.updateDsh ? '1' : '0' }, };
@@ -33,7 +37,10 @@ class Plugin {
     run()
     const first=await fs.readFile(path.join(dir,'main.js'),'utf8')
     await assert.rejects(fs.stat(path.join(dir,'dsh-web-runtime.cjs')), {code:'ENOENT'})
+    assert.equal(first.split('// BEGIN CLI EMPTY DSH BUTTON').length,2)
     assert.doesNotMatch(first,/dsh-web-runtime\.cjs/)
+    assert.doesNotMatch(first,/require\([^\n]*workspace-background/)
+    assert.equal(first.split('// BEGIN MODULAROB BACKGROUND LIFECYCLE').length,2)
     const source=first.split('// BEGIN MODULAROB INLINE WEB RUNTIME')[1].split('// END MODULAROB INLINE WEB RUNTIME')[0]
     const runtime=vm.runInNewContext(source+'\nMODULAROB_DSH_WEB_RUNTIME',{require:createRequire(import.meta.url),process,URL})
     assert.equal(runtime.parseUrl('http://127.0.0.1:12345/?token=valid').port,'12345')

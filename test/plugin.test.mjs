@@ -211,6 +211,8 @@ test('vault API authenticates and dispatches', async () => {
     assert.equal((await call({ method: 'appearance.save', params: { revision: 0, appearance: palette } })).body.error.code, 'appearance-conflict')
     assert.equal((await call({ method: 'appearance.save' }, { host: '127.0.0.1:1' })).status, 401)
 
+    assert.equal((await call({method:'autoSelect',params:{sessionId:'host-default',vaultPath:path.join(base,'Vault')}})).body.value.selectedId,'a')
+    assert.equal((await call({method:'autoSelect',params:{sessionId:'denied',vaultPath:base}}, {host:'127.0.0.1:1'})).status,401)
     const model = await call({ method: 'profile.model.get' })
     assert.equal(model.body.value.error, null)
     assert.equal(model.body.value.model.collections.length, 1)

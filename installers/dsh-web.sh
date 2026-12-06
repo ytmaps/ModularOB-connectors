@@ -56,8 +56,8 @@ echo "PROGRESS 50 安装 ModularOB Connectors"
 if [ -n "${DSH_CONNECTOR_TARBALL:-}" ] && [ -f "$DSH_CONNECTOR_TARBALL" ]; then
   dsh plugin --profile web add "$DSH_CONNECTOR_TARBALL" --loglevel=error
 else
-  dsh plugin --profile web add modularob-connectors@0.6.9 --registry="${DSH_NPM_REGISTRY:-https://registry.npmmirror.com/}" --loglevel=error ||
-    dsh plugin --profile web add modularob-connectors@0.6.9 --registry=https://registry.npmjs.org/ --loglevel=error
+  dsh plugin --profile web add modularob-connectors@0.6.11 --registry="${DSH_NPM_REGISTRY:-https://registry.npmmirror.com/}" --loglevel=error ||
+    dsh plugin --profile web add modularob-connectors@0.6.11 --registry=https://registry.npmjs.org/ --loglevel=error
 fi
 # Only retire the legacy name after the replacement installed successfully.
 if grep -q '"@local/dsh-obsidian-connector"' "${DSH_HOME:-$HOME/.dsh}/profiles/web/package.json" 2>/dev/null; then
@@ -66,24 +66,45 @@ fi
 echo "PROGRESS 70 ModularOB 已安装"
 
 echo "PROGRESS 75 启动 DSH Web"
-# Let DSH bind an OS-assigned port; never stop a desktop or unrelated process.
-rm -f "$STATE_DIR/url"
+# Reuse only the authenticated saved 30890 service. Never stop another process.
+REUSE_SCRIPT=$(cat <<'NODE'
+const fs = require('node:fs'), path = require('node:path'), http = require('node:http');
+let url;
+try { url = new URL(fs.readFileSync(path.join(process.argv[1], 'url'), 'utf8').trim()); } catch { process.exit(0); }
+if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || url.port !== '30890' || url.pathname !== '/' ||
+    url.username || url.password || url.hash || url.searchParams.getAll('token').length !== 1 || !url.searchParams.get('token')) process.exit(0);
+const request = http.get(url, response => {
+  const cookies = response.headers['set-cookie'] || [];
+  if (response.statusCode === 303 && response.headers.location === './' && cookies.some(c => c.startsWith('dsh-auth-'))) process.stdout.write(url.href);
+  response.resume();
+});
+request.setTimeout(1500, () => request.destroy());
+request.on('error', () => {});
+NODE
+)
+URL=$(node -e "$REUSE_SCRIPT" "$STATE_DIR")
+if [ -z "$URL" ]; then
 : > "$LOG"
-nohup dsh web --host 127.0.0.1 --port 0 --no-open > "$LOG" 2>&1 &
-echo $! > "$STATE_DIR/pid"
+nohup dsh web --host 127.0.0.1 --port 30890 --no-open > "$LOG" 2>&1 &
+WEB_PID=$!
 
 i=0
 while [ "$i" -lt 60 ]; do
-  URL=$(grep -oE 'http://127\.0\.0\.1:[0-9]+/\?token=[^[:space:]]+' "$LOG" 2>/dev/null | head -1 || true)
+  URL=$(grep -oE 'http://127\.0\.0\.1:30890/\?token=[^[:space:]]+' "$LOG" 2>/dev/null | head -1 || true)
   [ -n "$URL" ] && break
+  if grep -q 'EADDRINUSE' "$LOG" 2>/dev/null; then break; fi
   i=$((i + 1))
   sleep 0.5
 done
 
 if [ -z "$URL" ]; then
-  echo "ERROR: no token URL"
+  echo "ERROR: 无法启动固定端口 30890；如已被其他程序占用，请先关闭占用程序后重试。"
   tail -n 30 "$LOG" || true
   exit 1
+fi
+printf '%s\n' "$WEB_PID" > "$STATE_DIR/pid"
+else
+  echo "Reusing authenticated DSH Web on 30890"
 fi
 printf '%s\n' "$URL" > "$STATE_DIR/url"
 echo "URL: $URL"

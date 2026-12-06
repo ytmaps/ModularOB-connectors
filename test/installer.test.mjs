@@ -44,3 +44,22 @@ for (const mode of ['bundled', 'mirror-fallback', 'failed']) {
     } finally { await fs.rm(dir, { recursive: true, force: true }) }
   })
 }
+
+test('fixed-port bind failure preserves the previous launch state without random fallback',async()=>{
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'modularob-port-conflict-'))
+  try {
+    const bin=path.join(dir,'bin'),state=path.join(dir,'state')
+    await fs.mkdir(bin);await fs.mkdir(state)
+    await fs.writeFile(path.join(bin,'dsh'),'#!/bin/sh\necho "$*" > "$CALLS"\necho "EADDRINUSE: 30890" >&2\nexit 1\n',{mode:0o755})
+    const oldURL='http://127.0.0.1:12345/?token=previous\n'
+    await fs.writeFile(path.join(state,'url'),oldURL);await fs.writeFile(path.join(state,'pid'),'previous-pid\n')
+    const source=await fs.readFile(new URL('../installers/dsh-web.sh',import.meta.url),'utf8')
+    const startup=source.slice(source.indexOf('echo "PROGRESS 75'),source.indexOf('echo "PROGRESS 95'))
+    const result=spawnSync('/bin/sh',['-s'],{input:'set -eu\nLOG="$STATE_DIR/web.log"\nURL=""\n'+startup,encoding:'utf8',timeout:10000,env:{...process.env,PATH:bin+path.delimiter+process.env.PATH,STATE_DIR:state,CALLS:path.join(dir,'calls')}})
+    assert.equal(result.status,1,result.stderr)
+    assert.match(result.stdout,/30890/)
+    assert.match(await fs.readFile(path.join(dir,'calls'),'utf8'),/--port 30890 --no-open/)
+    assert.equal(await fs.readFile(path.join(state,'url'),'utf8'),oldURL)
+    assert.equal(await fs.readFile(path.join(state,'pid'),'utf8'),'previous-pid\n')
+  } finally {await fs.rm(dir,{recursive:true,force:true})}
+})

@@ -2,7 +2,7 @@ English | [简体中文](README.zh.md)
 
 # ModularOB Connectors for DeepSeek Harness
 
-Current release: **0.6.9**.
+Current release: **0.6.11**.
 
 Three things, nothing else:
 
@@ -52,16 +52,16 @@ Then open **Plugins**, enable **Obsidian connector**, and reload once if the vau
 
 ### Use with `dsh web`
 
-`dsh web` uses a separate `web` profile. CLI Commander starts it with `--host 127.0.0.1 --port 0 --no-open`: the OS assigns a free port, so Desktop can stay open. It records the actual token URL under `~/.dsh/obsidian-web/url` and verifies authentication before reusing it. Legacy port 3080 URLs are ignored; no process is terminated.
+`dsh web` uses a separate `web` profile. CLI Commander starts it with `--host 127.0.0.1 --port 30890 --no-open`: the Obsidian Web address stays fixed on port 30890, so Desktop can stay open on its own port. It records the actual token URL under `~/.dsh/obsidian-web/url` and verifies authentication before reusing it. Legacy port 3080 URLs are ignored; no process is terminated.
 
 [Official CLI flags](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/cli-help.md) also support a chosen port, for example `dsh web --port 3081`. For manual setup:
 
 ```sh
-dsh web --host 127.0.0.1 --port 0 --no-open
+dsh web --host 127.0.0.1 --port 30890 --no-open
 
 dsh plugin --profile web add modularob-connectors
 
-dsh web --host 127.0.0.1 --port 0 --no-open
+dsh web --host 127.0.0.1 --port 30890 --no-open
 ```
 
 The host runs on the same machine as Obsidian, so vault discovery, `obsidian_file`, the Obsidian CLI, and the active note work as they do in the desktop app. `dsh web` listens on `127.0.0.1` only.
@@ -73,13 +73,13 @@ The connector's sidebar entry and settings page are part of the web client. 0.6.
 Download the `.tgz` from the latest release, then install it for the same profile:
 
 ```sh
-dsh plugin --profile <profile> add /absolute/path/to/modularob-connectors-0.6.9.tgz
+dsh plugin --profile <profile> add /absolute/path/to/modularob-connectors-0.6.11.tgz
 ```
 
 For `dsh web`:
 
 ```sh
-dsh plugin --profile web add /absolute/path/to/modularob-connectors-0.6.9.tgz
+dsh plugin --profile web add /absolute/path/to/modularob-connectors-0.6.11.tgz
 ```
 
 You can also choose the tarball in the Plugins page.
@@ -119,7 +119,7 @@ The settings toolbar has an **Update** button. It does not require the current i
 - A release `.tgz` is preferred when present, but it is optional: the source archive is always available.
 - Personal settings are preserved. The updater copies `profile.md`, `state.json`, and `skills.json` to `$DSH_HOME/obsidian-connector/backups/update-<timestamp>/` first, and only replaces plugin code.
 - A profile customized in the settings page is stored as `profile.md` and is never replaced by the bundled default.
-- The universal updater landed in 0.6.2; the current release is 0.6.9. Users on 0.6.1 or earlier must update once manually, preferably with the archive or tarball command above; after that the button handles future releases without Git.
+- The universal updater landed in 0.6.2; the current release is 0.6.11. Users on 0.6.1 or earlier must update once manually, preferably with the archive or tarball command above; after that the button handles future releases without Git.
 
 ## Use
 
@@ -221,6 +221,8 @@ See [docs/PUBLISHING.md](docs/PUBLISHING.md) for packaging and publishing.
 
 ## Style settings
 
-The Style tab configures light/dark backgrounds through DSH's native theme.overrideTokens API: page, composer, user bubble, sidebar, dialogs/elevated surfaces, menus and settings cards. Empty values follow DSH. Colors are enabled by default. Edits apply immediately and autosave per field, synchronizing other pages without manual Save/Cancel controls. Pending edits coalesce and stale requests cannot overwrite newer values. Warm paper, Graphite and five floral presets (Ranunculus, Hydrangea, Freesia, Campanula, Rose), plus per-field resets, are available. The Default preset clears both palettes to restore the original DSH theme. Fixed UI styles live in styles.css; JavaScript handles interaction and dynamic theme values.
+The Style tab configures light/dark backgrounds through DSH's native theme.overrideTokens API: page, composer, user bubble, sidebar, dialogs/elevated surfaces, menus and settings cards. Empty page/sidebar fields use #f6f5f2 in light mode and #303030 in dark mode; other empty fields follow DSH. Colors are enabled by default. Edits apply immediately and autosave per field, synchronizing other pages without manual Save/Cancel controls. Pending edits coalesce and stale requests cannot overwrite newer values. Warm paper, Graphite and five floral presets (Ranunculus, Hydrangea, Freesia, Campanula, Rose), plus per-field resets, are available. The Default preset clears custom colors; Obsidian workspace images take priority over the default solid surfaces. Fixed UI styles live in styles.css; JavaScript handles interaction and dynamic theme values.
 
-Settings live in the running profile's modularob-connectors/appearance.json; Desktop and Web stay separate. No Obsidian/CLI Commander bridge, browser storage or fixed port is needed. First-paint injection restores saved colors. Invalid files are preserved. HEX RGB and RGBA colors are accepted; per-color opacity is adjustable from 0 to 100%. Existing six-digit colors remain fully opaque. Shared elevation tokens affect multiple components. Text, masks and interaction states retain DSH defaults.
+Settings live in the running profile's modularob-connectors/appearance.json; Desktop and Web stay separate. Basic appearance works in Desktop and Web. The CLI Commander bridge adds Obsidian workspace-image transparency and automatic current-vault selection; explicit cancellation is remembered. First-paint injection restores saved colors. Invalid files are preserved. HEX RGB and RGBA colors are accepted; per-color opacity is adjustable from 0 to 100%. Existing six-digit colors remain fully opaque. Shared elevation tokens affect multiple components. Text, masks and interaction states retain DSH defaults.
+
+The CLI Commander patch also adds “打开 Deepseek Harness” beneath Obsidian’s native empty-tab actions and reuses its DSH ribbon icon. It embeds the runtime in main.js. The Web launcher uses fixed port 30890. The settings toolbar stays visible on the Style tab; the vault selector is hidden only inside Obsidian, where path pickers use the current vault. See [automatic vault behavior](docs/AUTO-VAULT.zh.md).

@@ -221,3 +221,46 @@ test('symlinked directories cannot redirect writes outside the vault', async () 
     await cleanup()
   }
 })
+
+test('Obsidian auto selection defaults once, persists explicit cancellation and preserves manual choices',async()=>{
+ const {service,vault,base,cleanup}=await setup()
+ try{
+  assert.equal((await service.autoSelect('auto',vault)).selectedId,'a')
+  await service.clear('auto')
+  assert.equal((await service.autoSelect('auto',vault)).selectedId,null)
+  assert.equal(service.list('auto').choice,'cancelled')
+  const restored=createObsidianService({}, {stateFile:service.stateFile,obsidianConfigFile:service.settings.obsidianConfigFile})
+  assert.equal((await restored.autoSelect('auto',vault)).selectedId,null)
+  assert.equal((await restored.autoSelect('new',vault)).selectedId,'a')
+  await service.clear('unset')
+  assert.equal((await service.autoSelect('unset',vault)).selectedId,null)
+  await service.select('manual','a')
+  assert.equal((await service.autoSelect('manual',path.join(base,'Other'))).selectedId,'a')
+  await assert.rejects(service.autoSelect('bad',base),/registered/)
+  assert.equal(service.list('bad').choice,'unset')
+  await service.setEnabled(false)
+  assert.equal((await service.autoSelect('disabled',vault)).selectedId,null)
+ }finally{await cleanup()}
+})
+test('queued auto writes never defeat cancellation, regardless of request order',async()=>{
+ const {service,vault,cleanup}=await setup()
+ try{
+  await Promise.all([service.autoSelect('a',vault),service.clear('a')])
+  assert.equal(service.list('a').choice,'cancelled')
+  await Promise.all([service.clear('b'),service.autoSelect('b',vault)])
+  assert.equal(service.list('b').choice,'cancelled')
+  await service.select('b','a');assert.equal(service.list('b').selectedId,'a')
+ }finally{await cleanup()}
+})
+
+test('settings resolve the current host vault without selecting or undoing cancellation',async()=>{
+ const {service,vault,base,cleanup}=await setup()
+ try{
+  assert.equal(service.list('s',vault).hostVaultId,'a');assert.equal(service.list('s').choice,'unset')
+  const alias=path.join(base,'Alias');await fsp.symlink(vault,alias)
+  assert.equal(service.list('s',alias).hostVaultId,'a')
+  await service.clear('s');const value=service.list('s',vault)
+  assert.equal(value.selectedId,null);assert.equal(value.choice,'cancelled');assert.equal(value.hostVaultId,'a')
+  assert.equal(service.list('s').hostVaultId,null)
+ }finally{await cleanup()}
+})

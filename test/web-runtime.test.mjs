@@ -17,15 +17,36 @@ test('checks saved port and token instead of accepting any listener', async () =
   try {
     assert.equal(await runtime.isRunning(`http://127.0.0.1:${port}/?token=valid`), true)
     assert.equal(await runtime.isRunning(`http://127.0.0.1:${port}/?token=stale`), false)
+    assert.equal((await runtime.checkPort({port,url:`http://127.0.0.1:${port}/?token=valid`})).ok,true)
+    assert.equal((await runtime.checkPort({port,url:`http://127.0.0.1:${port}/?token=stale`})).ok,false)
+    assert.equal(await runtime.isRunning(`http://127.0.0.1:${port}/?token=valid`),true)
     assert.equal((await runtime.checkPort()).ok, true)
   } finally { await new Promise(resolve => server.close(resolve)) }
   assert.equal(await runtime.isRunning(`http://127.0.0.1:${port}/?token=valid`), false)
 })
-test('both installer platforms request an OS-assigned port without killing listeners', async () => {
+test('both installer platforms use fixed 30890 and authenticate before reusing a service', async () => {
   const fs = await import('node:fs/promises')
   for (const filename of ['dsh-web.sh', 'dsh-web.ps1']) {
     const source = await fs.readFile(new URL(`../installers/${filename}`, import.meta.url), 'utf8')
-    assert.match(source, /--host 127\.0\.0\.1 --port 0 --no-open/)
+    assert.match(source, /--host 127\.0\.0\.1 --port 30890 --no-open/)
+    assert.match(source,/response.statusCode === 303/)
+    assert.match(source,/url.port !== '30890'/)
+    assert.match(source,/EADDRINUSE/)
     assert.doesNotMatch(source, /\bkill\b|Stop-Process|Get-NetTCPConnection|lsof/)
   }
+})
+
+test('fixed-port viewer reuse preserves a loaded page and renews an error page',async()=>{
+  const target='http://127.0.0.1:30890/?token=current'
+  let ready=true,loads=[],reveals=0
+  const webview={getURL:()=> 'http://127.0.0.1:30890/',executeJavaScript:async()=>ready,loadURL:async value=>{loads.push(value)}}
+  const app={workspace:{getLeavesOfType:()=>[{view:{webview}}],revealLeaf:async()=>{reveals++}}}
+  assert.equal(runtime.PORT,30890)
+  assert.equal(await runtime.reuseViewer(app,target),true)
+  assert.equal(loads.length,0);assert.equal(reveals,1)
+  ready=false;assert.equal(await runtime.reuseViewer(app,target),true)
+  assert.deepEqual(loads,[target])
+  webview.getURL=()=> 'http://127.0.0.1:3080/'
+  assert.equal(await runtime.reuseViewer(app,target),false)
+  assert.equal(await runtime.reuseViewer(app,'http://127.0.0.1:12345/?token=other'),false)
 })

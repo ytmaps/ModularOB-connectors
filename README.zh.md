@@ -2,7 +2,7 @@
 
 # DeepSeek Harness 的 ModularOB 连接器
 
-当前版本：**0.6.9**。
+当前版本：**0.6.11**。
 
 只做三件事：
 
@@ -52,16 +52,16 @@ dsh plugin --profile web add https://codeload.github.com/ytmaps/ModularOB-connec
 
 ### 配合 `dsh web` 使用
 
-`dsh web` 使用独立的 `web` profile。CLI Commander 以 `--host 127.0.0.1 --port 0 --no-open` 启动，由系统分配空闲端口，可与桌面端同时运行。实际 token URL 保存在 `~/.dsh/obsidian-web/url`，重用前验证认证结果；旧的 3080 地址会被忽略，不再停止其他进程。
+`dsh web` 使用独立的 `web` profile。CLI Commander 以 `--host 127.0.0.1 --port 30890 --no-open` 启动，固定使用 30890 端口，与桌面端 3080 分开，插件更新或服务重启后地址保持不变。实际 token URL 保存在 `~/.dsh/obsidian-web/url`，重用前验证认证结果；旧的 3080 地址会被忽略，不再停止其他进程。
 
 [官方 CLI 参数](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/cli-help.md)也支持指定端口，如 `dsh web --port 3081`。手动安装示例：
 
 ```sh
-dsh web --host 127.0.0.1 --port 0 --no-open
+dsh web --host 127.0.0.1 --port 30890 --no-open
 
 dsh plugin --profile web add modularob-connectors
 
-dsh web --host 127.0.0.1 --port 0 --no-open
+dsh web --host 127.0.0.1 --port 30890 --no-open
 ```
 
 Host 与 Obsidian 在同一台电脑上运行，因此仓库发现、`obsidian_file`、Obsidian CLI 和活动笔记与桌面版一致。`dsh web` 只监听 `127.0.0.1`。
@@ -73,13 +73,13 @@ Host 与 Obsidian 在同一台电脑上运行，因此仓库发现、`obsidian_f
 下载最新 release 的 `.tgz`，为对应 profile 安装：
 
 ```sh
-dsh plugin --profile <profile> add /绝对路径/modularob-connectors-0.6.9.tgz
+dsh plugin --profile <profile> add /绝对路径/modularob-connectors-0.6.11.tgz
 ```
 
 `dsh web` 使用：
 
 ```sh
-dsh plugin --profile web add /绝对路径/modularob-connectors-0.6.9.tgz
+dsh plugin --profile web add /绝对路径/modularob-connectors-0.6.11.tgz
 ```
 
 也可以在“插件”页直接选择压缩包。
@@ -119,7 +119,7 @@ dsh plugin --profile web add https://github.com/ytmaps/ModularOB-connectors/arch
 - 有 release `.tgz` 时优先使用，但不是必需；源码归档始终可用。
 - 个人设置会保留。更新前会把 `profile.md`、`state.json`、`skills.json` 复制到 `$DSH_HOME/obsidian-connector/backups/update-<时间戳>/`，更新只替换插件代码。
 - 在设置页自定义过的 profile 保存为 `profile.md`，不会被新版内置默认值覆盖。
-- 通用更新器从 0.6.2 开始；当前版本是 0.6.9。0.6.1 及更早用户需要先手动更新一次，建议直接用上面的源码归档或压缩包命令；之后即可不依赖 Git 一键更新。
+- 通用更新器从 0.6.2 开始；当前版本是 0.6.11。0.6.1 及更早用户需要先手动更新一次，建议直接用上面的源码归档或压缩包命令；之后即可不依赖 Git 一键更新。
 
 ## 使用
 
@@ -221,3 +221,5 @@ npm run pack:check
 
 
 [连接器样式设置说明](docs/APPEARANCE.zh.md)
+
+0.6.11 支持工作区背景图片透明适配、自动关联当前仓库并记住明确取消、固定 30890 端口，以及空白页「打开 Deepseek Harness」入口。样式页保留工具栏；Obsidian 内路径选择默认使用当前仓库，桌面端保留仓库下拉框。配套 CLI Commander 补丁将运行时内嵌进 main.js。详见[自动关联仓库说明](docs/AUTO-VAULT.zh.md)。

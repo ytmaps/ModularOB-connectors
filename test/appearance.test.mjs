@@ -4,7 +4,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
 import vm from 'node:vm'
-import { createAppearanceStore, defaultAppearance, validateAppearance, bootstrapStyle, FIELDS, registerAppearanceEvents } from '../lib/appearance.js'
+import { createAppearanceStore, defaultAppearance, validateAppearance, bootstrapStyle, FIELDS, DEFAULT_SURFACES, registerAppearanceEvents } from '../lib/appearance.js'
 import { EventEmitter } from 'node:events'
 
 test('profile palettes persist, reject unsafe colors, serialize conflicting saves, and preserve corrupt files', async () => {
@@ -33,6 +33,9 @@ test('first-paint styles are sanitized, mode-specific, and omit unconfigured tok
   const css=bootstrapStyle(appearance)
   assert.match(css,/--dsw-alias-bg-base:#123456/)
   assert.doesNotMatch(css,/--dsw-specific-input-major/)
+  assert.match(css,/--dsw-specific-sidebar-fill:#f6f5f2/)
+  assert.match(css,/--dsw-alias-bg-base:#303030/)
+  assert.match(css,/--dsw-specific-sidebar-fill:#303030/)
   appearance.enabled=false;assert.equal(bootstrapStyle(appearance),'')
 })
 
@@ -52,7 +55,7 @@ async function setupController({ deferred = false, failFirst = false } = {}) {
   const context=vm.createContext({});vm.runInContext(source,context)
   let eventSource,mode='light',layer=null,controller,attempts=0
   const requests=[],events=new Map(),saved=defaultAppearance();saved.light.canvas='#112233';saved.dark.input='#334455'
-  let snapshot={appearance:saved,revision:0,fields:FIELDS,profile:'web',connectorEnabled:true}
+  let snapshot={appearance:saved,revision:0,fields:FIELDS,defaults:DEFAULT_SURFACES,profile:'web',connectorEnabled:true}
   const win={crypto:{randomUUID:()=> 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'},document:{querySelectorAll:()=>[]},EventSource:class{constructor(){eventSource=this}close(){this.closed=true}},addEventListener:(name,fn)=>events.set(name,fn),removeEventListener:name=>events.delete(name)}
   const apply=p=>{const next=structuredClone(snapshot.appearance);for(const c of p.changes)next[c.mode][c.field]=c.value;snapshot={...snapshot,appearance:next,revision:snapshot.revision+1};return snapshot}
   controller=context.modularobAppearanceController(win,async(method,p)=>{
@@ -64,12 +67,12 @@ async function setupController({ deferred = false, failFirst = false } = {}) {
   })
   const native={getTheme:()=>({active:{colorScheme:mode}}),overrideTokens:(name,tokens)=>{const mine={name,tokens};layer=mine;controller.refresh();return()=>{if(layer===mine)layer=null}}}
   controller.connect(native);await controller.start()
-  return {controller,source:()=>eventSource,layer:()=>layer,mode:value=>{mode=value;controller.refresh()},snapshot:()=>snapshot,requests,events,flush:()=>new Promise(r=>setImmediate(r))}
+  return {controller,win,source:()=>eventSource,layer:()=>layer,mode:value=>{mode=value;controller.refresh()},snapshot:()=>snapshot,requests,events,flush:()=>new Promise(r=>setImmediate(r))}
 }
 test('autosave native layer follows modes and retracts on connector disable',async()=>{
   const h=await setupController()
   assert.equal(h.layer().tokens['--dsw-alias-bg-base'].light,'#112233')
-  h.mode('dark');assert.equal(h.layer().tokens['--dsw-alias-bg-base'],undefined)
+  h.mode('dark');assert.equal(h.layer().tokens['--dsw-alias-bg-base'].dark,'#303030')
   h.controller.edit([{mode:'dark',field:'input',value:'#abcdef80'}])
   assert.equal(h.layer().tokens['--dsw-specific-input-major'].dark,'#abcdef80')
   await h.flush();assert.equal(h.snapshot().appearance.dark.input,'#abcdef80')
@@ -179,7 +182,7 @@ test('floral presets preserve supplied canvas seeds and provide complete light/d
   assert.equal(presets.find(p=>p.id==='slate').palettes.dark.input,'#232933')
 })
 
-test('default preset clears both palettes, retracts native overrides and autosaves',async()=>{
+test('default preset clears custom palettes, restores base surface defaults and autosaves',async()=>{
   const h=await setupController()
   try {
     const source=(await fs.readFile(new URL('../client.js',import.meta.url),'utf8')).split('window.__ModuleLoader__.load(')[0]
@@ -187,12 +190,49 @@ test('default preset clears both palettes, retracts native overrides and autosav
     const preset=ctx.modularobAppearancePresets().find(item=>item.id==='default')
     assert.ok(h.layer())
     h.controller.edit(['light','dark'].flatMap(mode=>FIELDS.map(field=>({mode,field:field.id,value:preset.palettes[mode][field.id]}))))
-    assert.equal(h.layer(),null)
-    h.mode('dark');assert.equal(h.layer(),null)
+    assert.equal(h.layer().tokens['--dsw-alias-bg-base'].light,'#f6f5f2')
+    assert.equal(h.layer().tokens['--dsw-specific-sidebar-fill'].light,'#f6f5f2')
+    h.mode('dark');assert.equal(h.layer().tokens['--dsw-alias-bg-base'].dark,'#303030')
+    assert.equal(h.layer().tokens['--dsw-specific-sidebar-fill'].dark,'#303030')
     await h.flush()
     assert.deepEqual(h.snapshot().appearance,defaultAppearance())
     assert.equal(h.controller.get().saving,false)
     assert.equal(h.requests.length,1)
     assert.equal(h.requests[0].params.changes.length,FIELDS.length*2)
   } finally {h.controller.stop()}
+})
+
+test('workspace background is transient, mode-specific, and yields to even transparent custom colors',async()=>{
+  const h=await setupController()
+  const bridge=h.win.__modularobWorkspaceBackground
+  const state={enabled:true,surface:'rgba(\n252,252,252,0.4\n)'}
+  try {
+    assert.equal(bridge.update(state),false)
+    h.controller.edit(['light','dark'].flatMap(mode=>FIELDS.map(f=>({mode,field:f.id,value:''}))))
+    await h.flush()
+    const requests=h.requests.length
+    assert.equal(bridge.update(state),true)
+    assert.equal(h.layer().tokens['--dsw-alias-bg-base'].light,'transparent')
+    assert.equal(h.layer().tokens['--dsw-specific-input-major'].light,'rgba(252, 252, 252, 0.4)')
+    assert.equal(h.layer().tokens['--dsw-specific-sidebar-fill'].light,'rgba(252, 252, 252, 0.08)')
+    assert.equal(h.layer().tokens['--dsw-specific-sidebar-tint'].light,'rgba(252, 252, 252, 0.08)')
+    assert.equal(h.layer().tokens['--dsw-specific-sidebar-wash-top'].light,'transparent')
+    assert.equal(h.layer().tokens['--dsw-alias-bg-layer-2'],undefined)
+    assert.equal(h.requests.length,requests)
+    assert.deepEqual(h.snapshot().appearance,defaultAppearance())
+    h.controller.edit([{mode:'dark',field:'canvas',value:'#11223300'}])
+    h.mode('dark');assert.equal(bridge.update(state),false)
+    assert.equal(h.layer().tokens['--dsw-alias-bg-base'].dark,'#11223300')
+    h.mode('light');assert.equal(bridge.update(state),true)
+    bridge.update({enabled:true,surface:'rgba(20, 30, 40, 0.9)'})
+    assert.equal(h.layer().tokens['--dsw-specific-sidebar-fill'].light,'rgba(20, 30, 40, 0.08)')
+    assert.equal(bridge.update({enabled:false,surface:state.surface}),false)
+    assert.equal(h.layer().tokens['--dsw-alias-bg-base'].light,'#f6f5f2')
+    assert.equal(bridge.update({enabled:true,surface:'red;display:none'}),false)
+    bridge.update(state);h.source().onmessage({data:JSON.stringify({...h.snapshot(),connectorEnabled:false})})
+    assert.equal(bridge.update(state),false);assert.equal(h.layer(),null)
+    await h.flush()
+  } finally {h.controller.stop()}
+  assert.equal(h.win.__modularobWorkspaceBackground,undefined)
+  assert.equal(bridge.update(state),false)
 })

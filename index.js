@@ -128,6 +128,7 @@ export function apply(ctx, config) {
   // Read the running app's active note once at the start of each turn. The
   // prompt context above only reads this cache, so assembly stays synchronous.
   ctx.on('agent/pre-step', async (payload, next) => {
+    await obsidian.settleSelections()
     if (!obsidian.getPreferences().enabled) return next()
     const sessionId = payload?.agent?.id
     const vault = obsidian.selectedVault(sessionId)

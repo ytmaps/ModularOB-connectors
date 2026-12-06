@@ -46,9 +46,9 @@ if ($env:DSH_CONNECTOR_TARBALL -and (Test-Path $env:DSH_CONNECTOR_TARBALL)) {
   & dsh plugin --profile web add $env:DSH_CONNECTOR_TARBALL --loglevel=error
 } else {
   $registry = if ($env:DSH_NPM_REGISTRY) { $env:DSH_NPM_REGISTRY } else { 'https://registry.npmmirror.com/' }
-  & dsh plugin --profile web add modularob-connectors@0.6.9 "--registry=$registry" --loglevel=error
+  & dsh plugin --profile web add modularob-connectors@0.6.11 "--registry=$registry" --loglevel=error
   if ($LASTEXITCODE -ne 0) {
-    & dsh plugin --profile web add modularob-connectors@0.6.9 --registry=https://registry.npmjs.org/ --loglevel=error
+    & dsh plugin --profile web add modularob-connectors@0.6.11 --registry=https://registry.npmjs.org/ --loglevel=error
   }
 }
 if ($LASTEXITCODE -ne 0) { throw 'Connector installation failed; existing plugin preserved' }
@@ -59,28 +59,47 @@ if (Select-String -Path $webPackage -Pattern '"@local/dsh-obsidian-connector"' -
 Write-Host 'PROGRESS 70 ModularOB 已安装'
 
 Write-Host 'PROGRESS 75 启动 DSH Web'
-# Let DSH bind an OS-assigned port; leave other processes running.
-Remove-Item (Join-Path $stateDir 'url') -ErrorAction SilentlyContinue
+# Reuse only the authenticated saved 30890 service. Leave other processes running.
+$reuseScript = @'
+const fs = require('node:fs'), path = require('node:path'), http = require('node:http');
+let url;
+try { url = new URL(fs.readFileSync(path.join(process.argv[1], 'url'), 'utf8').trim()); } catch { process.exit(0); }
+if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || url.port !== '30890' || url.pathname !== '/' ||
+    url.username || url.password || url.hash || url.searchParams.getAll('token').length !== 1 || !url.searchParams.get('token')) process.exit(0);
+const request = http.get(url, response => {
+  const cookies = response.headers['set-cookie'] || [];
+  if (response.statusCode === 303 && response.headers.location === './' && cookies.some(c => c.startsWith('dsh-auth-'))) process.stdout.write(url.href);
+  response.resume();
+});
+request.setTimeout(1500, () => request.destroy());
+request.on('error', () => {});
+'@
+$url = (& node -e $reuseScript $stateDir | Out-String).Trim()
+if (-not $url) {
 Remove-Item $log, $err -ErrorAction SilentlyContinue
 $dsh = (Get-Command dsh).Source
 # dsh is usually dsh.cmd; launch it through cmd.exe for reliable redirection.
-$cmdLine = '/c ""' + $dsh + '" web --host 127.0.0.1 --port 0 --no-open"'
+$cmdLine = '/c ""' + $dsh + '" web --host 127.0.0.1 --port 30890 --no-open"'
 $serverProcess = Start-Process -FilePath 'cmd.exe' -ArgumentList $cmdLine `
   -RedirectStandardOutput $log -RedirectStandardError $err -WindowStyle Hidden -PassThru
-Set-Content -Path (Join-Path $stateDir 'pid') -Value $serverProcess.Id
 
 for ($i = 0; $i -lt 60; $i++) {
   if (Test-Path $log) {
-    $m = Select-String -Path $log -Pattern 'http://127\.0\.0\.1:\d+/\?token=\S+' -ErrorAction SilentlyContinue | Select-Object -First 1
+    $m = Select-String -Path $log -Pattern 'http://127\.0\.0\.1:30890/\?token=\S+' -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($m) { $url = $m.Matches[0].Value; break }
   }
+  if (Select-String -Path $log,$err -Pattern 'EADDRINUSE' -Quiet -ErrorAction SilentlyContinue) { break }
   Start-Sleep -Milliseconds 500
 }
 
 if (-not $url) {
-  Write-Error 'No token URL found'
+  Write-Error '无法启动固定端口 30890；如已被其他程序占用，请先关闭占用程序后重试。'
   if (Test-Path $log) { Get-Content $log }
   exit 1
+}
+Set-Content -Path (Join-Path $stateDir 'pid') -Value $serverProcess.Id
+} else {
+  Write-Host 'Reusing authenticated DSH Web on 30890'
 }
 Set-Content -Path (Join-Path $stateDir 'url') -Value $url
 Write-Host "URL: $url"

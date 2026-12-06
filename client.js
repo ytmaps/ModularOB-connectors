@@ -54,8 +54,15 @@ function modularobAppearancePresets() {
 }
 
 // Per-field autosave: preview immediately, serialize writes, coalesce newer edits.
+function modularobWorkspaceSurface(value, opacity) {
+  if (typeof value !== 'string') return null;
+  const match = /^rgba?\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)(?:\s*,\s*(0(?:\.\d+)?|1(?:\.0+)?))?\s*\)$/.exec(value);
+  if (!match || match.slice(1, 4).some(n => Number(n) > 255)) return null;
+  return `rgba(${Number(match[1])}, ${Number(match[2])}, ${Number(match[3])}, ${opacity ?? (match[4] === undefined ? 1 : Number(match[4]))})`;
+}
 function modularobAppearanceController(win, callApi) {
   let runtime = null, removeLayer = null, signature = '', applying = false;
+  let workspace = null, workspaceActive = false;
   let snapshot = null, source = null, stopped = false, scheduled = false, inFlight = null, sequence = 0;
   const clientId = win.crypto.randomUUID().replace(/-/g, '');
   const pending = new Map(), listeners = new Set();
@@ -71,12 +78,24 @@ function modularobAppearanceController(win, callApi) {
   const render = () => {
     if (applying || !snapshot || !runtime) return;
     const config = effective(), mode = runtime.getTheme().active.colorScheme, tokens = {};
+    workspaceActive = !!(snapshot.connectorEnabled && workspace?.enabled && typeof runtime.overrideTokens === 'function' && snapshot.fields.every(field => config[mode][field.id] === ''));
+    win.document.documentElement?.toggleAttribute('data-dsoc-workspace-background', workspaceActive);
+    if (workspaceActive) {
+      // Web paints the sidebar fill twice (column + root), while macOS uses a
+      // single tint. An 8% wash stays subtle even when both layers composite
+      // (~15%), instead of doubling the host's much stronger card opacity.
+      const values = { canvas: 'transparent', input: workspace.surface, bubble: workspace.surface, sidebar: modularobWorkspaceSurface(workspace.surface, 0.08), card: workspace.surface };
+      for (const field of snapshot.fields) if (values[field.id]) {
+        for (const name of field.tokens) tokens[name] = { light: values[field.id], dark: values[field.id] };
+        for (const name of field.clear || []) tokens[name] = { light: 'transparent', dark: 'transparent' };
+      }
+    }
     if (snapshot.connectorEnabled) for (const field of snapshot.fields) {
-      const color = config[mode][field.id]; if (!color) continue;
+      const color = config[mode][field.id] || (!workspaceActive && snapshot.defaults?.[mode]?.[field.id]); if (!color) continue;
       for (const name of field.tokens) tokens[name] = { light: color, dark: color };
       for (const name of field.clear || []) tokens[name] = { light: 'transparent', dark: 'transparent' };
     }
-    const nextSignature = mode + JSON.stringify(tokens); if (nextSignature === signature) return;
+    const nextSignature = mode + workspaceActive + JSON.stringify(tokens); if (nextSignature === signature) return;
     applying = true;
     try {
       if (typeof runtime.overrideTokens !== 'function') { removeBootstrap(); return; }
@@ -111,10 +130,23 @@ function modularobAppearanceController(win, callApi) {
     // A later sequence prevents an older, slower request overwriting this flush.
     void callApi('appearance.patch', { changes: [...final.values()], clientId, sequence: ++sequence }).catch(() => {});
   };
+  const clearWorkspace = () => {
+    workspace = null; workspaceActive = false;
+    win.document.documentElement?.removeAttribute('data-dsoc-workspace-background');
+  };
+  const workspaceBridge = {
+    update(value) {
+      if (stopped) return false;
+      const surface = modularobWorkspaceSurface(value?.surface);
+      workspace = value?.enabled === true && surface ? { enabled: true, surface } : null;
+      render(); return workspaceActive;
+    },
+    clear() { clearWorkspace(); render(); },
+  };
   return {
     get: () => status,
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
-    connect(theme) { runtime = theme; signature = ''; render(); notify(); return () => { removeLayer?.(); removeLayer = null; runtime = null; signature = ''; notify(); }; },
+    connect(theme) { runtime = theme; signature = ''; render(); notify(); return () => { removeLayer?.(); removeLayer = null; runtime = null; signature = ''; workspaceActive = false; win.document.documentElement?.removeAttribute('data-dsoc-workspace-background'); notify(); }; },
     refresh: render,
     edit(changes) {
       for (const edit of changes) {
@@ -126,6 +158,7 @@ function modularobAppearanceController(win, callApi) {
     retry() { status = { ...status, error: null }; notify(); schedule(); },
     async start() {
       stopped = false;
+      win.__modularobWorkspaceBackground = workspaceBridge;
       try {
         adopt(await callApi('appearance.get')); if (stopped) return;
         source = new win.EventSource('/modularob-connectors/appearance/events');
@@ -135,7 +168,57 @@ function modularobAppearanceController(win, callApi) {
         win.addEventListener?.('pagehide', flushOnHide);
       } catch (error) { if (!stopped) { removeBootstrap(); status = { ...status, phase: 'error', error: error.message }; notify(); } }
     },
-    stop() { flushOnHide(); stopped = true; win.removeEventListener?.('pagehide', flushOnHide); source?.close(); source = null; removeLayer?.(); removeLayer = null; removeBootstrap(); signature = ''; },
+    stop() { flushOnHide(); stopped = true; clearWorkspace(); if (win.__modularobWorkspaceBackground === workspaceBridge) delete win.__modularobWorkspaceBackground; win.removeEventListener?.('pagehide', flushOnHide); source?.close(); source = null; removeLayer?.(); removeLayer = null; removeBootstrap(); signature = ''; },
+  };
+}
+
+// Host context is page-local. Only an explicit Obsidian bridge enables auto
+// selection; the server atomically preserves manual choices and cancellation.
+function modularobVaultContext(win, callApi, changed) {
+  let vaultPath = '', stopped = false;
+  const active = new Set(), done = new Set(), pending = new Map(), errors = new Map(), failedAt = new Map();
+  const hostListeners = new Set();
+  let host = { present: false, vaultId: null }, resolving = null, lastHostFailure = 0;
+  const publishHost = value => { host = value;for(const listener of hostListeners)listener(host) };
+  const resolveHost = () => {
+    if (resolving || stopped || !vaultPath || Date.now() - lastHostFailure < 10000) return;
+    const path = vaultPath;
+    resolving = callApi('vaults', {sessionId:'',vaultPath:path}).then(value => {
+      if(!value.hostVaultId)lastHostFailure=Date.now();
+      if(!stopped && path===vaultPath)publishHost({present:true,vaultId:value.hostVaultId ?? null});
+    }).catch(() => {lastHostFailure=Date.now()}).finally(() => {resolving=null});
+  };
+
+  const ensure = sessionId => {
+    if (stopped || !vaultPath || typeof sessionId !== 'string' || !sessionId) return Promise.resolve();
+    const key = sessionId + '\n' + vaultPath;
+    if (done.has(key) || Date.now() - (failedAt.get(key) || 0) < 10000) return Promise.resolve();
+    if (pending.has(key)) return pending.get(key);
+    const request = callApi('autoSelect', { sessionId, vaultPath }).then(value => {
+      done.add(key);failedAt.delete(key);errors.delete(sessionId);if (!stopped) changed(sessionId, value);
+    }).catch(error => {
+      failedAt.set(key, Date.now());errors.set(sessionId, error.message);if (!stopped) changed(sessionId, null);
+    }).finally(() => pending.delete(key));
+    pending.set(key, request);return request;
+  };
+  const bridge = { status: () => ({sessions: [...active], hasContext: !!vaultPath}), update(value) {
+    if (stopped || typeof value?.vaultPath !== 'string' || !value.vaultPath) return;
+    if(vaultPath !== value.vaultPath) {
+      vaultPath = value.vaultPath;lastHostFailure=0;publishHost({present:true,vaultId:null});
+    }
+    if(!host.vaultId)resolveHost();
+    for (const id of active) void ensure(id);
+  } };
+  return {
+    start() { stopped = false;win.__modularobVaultContext = bridge; },
+    track(id) { if(typeof id !== 'string' || !id)return () => {};active.add(id);void ensure(id);return () => active.delete(id); },
+    ensure,
+    getHost: () => host,
+    subscribeHost(listener) {hostListeners.add(listener);listener(host);return () => hostListeners.delete(listener)},
+    refresh() { done.clear();failedAt.clear();for(const id of active)void ensure(id); },
+    error: id => errors.get(id),
+    async read(id) { const initial = await callApi('vaults', {sessionId:id});await ensure(id);return vaultPath ? callApi('vaults', {sessionId:id}) : initial; },
+    stop() { stopped = true;active.clear();hostListeners.clear();if(win.__modularobVaultContext===bridge)delete win.__modularobVaultContext; },
   };
 }
 
@@ -175,7 +258,7 @@ window.__ModuleLoader__.load({
       'vault.back': 'Back to Obsidian vault',
       'vault.clear': 'Clear vault selection',
       'action.retry': 'Retry',
-      'profile.summary': 'Vault profile: {source} · {count} characters',
+      'profile.summary': 'Vault profile: {source}',
       'profile.bundled': 'bundled default',
       'profile.custom': 'customized',
       'profile.loading': 'Loading vault profile…',
@@ -195,7 +278,6 @@ window.__ModuleLoader__.load({
       'profile.creation.templateFolder': 'Template folder',
       'profile.creation.notSet': 'Not set',
       'profile.creation.binding': 'When creating a note: write under {folder} using {template}.',
-      'profile.chars': 'characters',
       'profile.tab.collections': 'Collections',
       'profile.tab.scopes': 'Path rules',
       'profile.tab.templates': 'Templates',
@@ -248,6 +330,7 @@ window.__ModuleLoader__.load({
       'profile.folderTitle': 'Choose a folder',
       'profile.folderSearch': 'Search folders…',
       'profile.folderEmpty': 'No matching folder.',
+      'profile.hostVaultUnavailable': 'The current Obsidian vault is not ready. Please check its registration and try again.',
       'profile.pickVaultFirst': 'Choose a validation vault first.',
       'profile.validationVault': 'Validation vault',
       'profile.validationVaultNone': 'No validation vault (syntax only)',
@@ -297,7 +380,7 @@ window.__ModuleLoader__.load({
       'vault.back': '返回 Obsidian 仓库',
       'vault.clear': '取消仓库选择',
       'action.retry': '重试',
-      'profile.summary': '仓库说明：{source} · {count} 字符',
+      'profile.summary': '仓库说明：{source}',
       'profile.bundled': '内置默认',
       'profile.custom': '已自定义',
       'profile.loading': '正在加载仓库说明…',
@@ -317,7 +400,6 @@ window.__ModuleLoader__.load({
       'profile.creation.templateFolder': '模板所在目录',
       'profile.creation.notSet': '未设置',
       'profile.creation.binding': '新建笔记时：在 {folder} 下创建，使用 {template}。',
-      'profile.chars': '字符',
       'profile.tab.collections': '资料类型',
       'profile.tab.scopes': '路径规则',
       'profile.tab.templates': '模板',
@@ -370,6 +452,7 @@ window.__ModuleLoader__.load({
       'profile.folderTitle': '选择文件夹',
       'profile.folderSearch': '搜索文件夹…',
       'profile.folderEmpty': '没有匹配的文件夹。',
+      'profile.hostVaultUnavailable': '当前 Obsidian 仓库尚未就绪，请检查仓库注册及目录是否可访问后重试。',
       'profile.pickVaultFirst': '请先选择“用于选择路径的仓库”。',
       'profile.validationVault': '用于选择路径的仓库',
       'profile.validationVaultNone': '未选择仓库（仅语法校验）',
@@ -405,6 +488,10 @@ window.__ModuleLoader__.load({
 
 
     // Per-session vault selection shared by the menu row and the model label.
+    const vaultContext = modularobVaultContext(window, callApi, (sessionId, value) => {
+      if (value) { setConnectorEnabled(value.enabled !== false);publishSelection(sessionId, value.selectedId ?? '') }
+      for (const listener of [...selectionListeners]) listener()
+    })
     const selectionBySession = new Map()
     const selectionListeners = new Set()
 
@@ -429,6 +516,7 @@ window.__ModuleLoader__.load({
       const next = value !== false
       if (connectorEnabledStore.value === next) return
       connectorEnabledStore.value = next
+      if (next) vaultContext.refresh()
       for (const listener of [...connectorEnabledStore.listeners]) listener()
     }
 
@@ -559,7 +647,7 @@ window.__ModuleLoader__.load({
 
       const load = () => {
         setPhase('loading')
-        return callApi('vaults', { sessionId })
+        return vaultContext.read(sessionId)
           .then((value) => {
             if (!alive.current) return
             setConnectorEnabled(value.enabled !== false)
@@ -584,7 +672,8 @@ window.__ModuleLoader__.load({
         setOpen(false)
         setPending(false)
         void load()
-        return () => { alive.current = false }
+        const off = subscribeSelection(() => { const id = selectionBySession.get(sessionId);if (id !== undefined) {setSelectedId(id);setStale(false)} })
+        return () => { alive.current = false;off() }
       }, [sessionId])
 
       if (!connectorEnabled) return null
@@ -728,6 +817,7 @@ window.__ModuleLoader__.load({
     function ModelLabel(props) {
       const { model, placement, sessionId } = props
       const [selectedId, setSelectedId] = useState(() => selectionBySession.get(sessionId) ?? '')
+      const [autoError, setAutoError] = useState(null)
       const connectorEnabled = useConnectorEnabled()
 
       useEffect(() => {
@@ -735,7 +825,7 @@ window.__ModuleLoader__.load({
         let alive = true
         const cached = selectionBySession.get(sessionId)
         if (cached !== undefined) setSelectedId(cached)
-        callApi('vaults', { sessionId })
+        vaultContext.read(sessionId)
           .then((value) => {
             if (!alive) return
             setConnectorEnabled(value.enabled !== false)
@@ -747,6 +837,7 @@ window.__ModuleLoader__.load({
         const off = subscribeSelection(() => {
           const next = selectionBySession.get(sessionId)
           if (next !== undefined) setSelectedId(next)
+          setAutoError(vaultContext.error(sessionId) || null)
         })
         return () => { alive = false; off() }
       }, [sessionId, placement])
@@ -760,7 +851,7 @@ window.__ModuleLoader__.load({
         ? h(ObsidianLogo, { key: 'logo', size: 14 })
         : null
       const children = placement === 'trigger'
-        ? [logo, badge, name]
+        ? [logo, badge, name, autoError && !selectedId ? h('span', {key:'vault-warning',role:'status',title:'当前仓库无法自动关联，请在模型菜单中选择仓库。'}, '⚠') : null]
         : [name, badge]
       return h('span', { className: 'dsoc-model' }, children)
     }
@@ -945,11 +1036,11 @@ window.__ModuleLoader__.load({
     function AppearanceSettings({ t }) {
       const chinese = t('profile.tab.appearance') === '样式'
       const text = chinese ? {
-        title: '界面配色', hint: '修改后自动保存并立即生效，空白项使用 DSH 默认；浅色/深色模式仍由 DSH 外观设置决定。',
-        light: '浅色配色', dark: '深色配色', follow: '重置为 DSH 默认', opacity: '不透明度', pickColor: '选择颜色', choose: '选择预设…', invalid: '请输入 #RRGGBB 或 #RRGGBBAA；留空使用 DSH 默认。', unsupported: '当前 DSH 未提供原生主题覆盖接口；配色不会应用。', shared: '弹窗/浮层颜色也会影响共用该令牌的组件。侧栏配色会统一其材质和渐变，遮罩、文字、按钮状态保持 DSH 设置。', reload: '重新读取', retry: '重试保存', failed: '自动保存失败，修改已保留，请重试。',
+        title: '界面配色', hint: '修改后自动保存并立即生效。主内容和侧栏使用默认底色，其他空白项跟随 DSH；背景图片效果优先，浅色/深色模式仍由 DSH 决定。',
+        light: '浅色配色', dark: '深色配色', follow: '重置为默认配色', opacity: '不透明度', pickColor: '选择颜色', choose: '选择预设…', invalid: '请输入 #RRGGBB 或 #RRGGBBAA；留空使用默认配色。', unsupported: '当前 DSH 未提供原生主题覆盖接口；配色不会应用。', shared: '弹窗/浮层颜色也会影响共用该令牌的组件。侧栏配色会统一其材质和渐变，遮罩、文字、按钮状态保持 DSH 设置。', reload: '重新读取', retry: '重试保存', failed: '自动保存失败，修改已保留，请重试。',
       } : {
-        title: 'Interface colors', hint: 'Changes apply and save automatically. Empty fields use DSH defaults; DSH still controls light/dark mode.',
-        light: 'Light palette', dark: 'Dark palette', follow: 'Reset to DSH defaults', opacity: 'Opacity', pickColor: 'Choose color', choose: 'Choose preset…', invalid: 'Enter #RRGGBB or #RRGGBBAA; leave blank for DSH defaults.', unsupported: 'This DSH version has no native theme override API; colors will not be applied.', shared: 'Dialog colors also affect shared elevated surfaces. Sidebar colors unify its materials and gradients. Text, masks and interaction states retain DSH settings.', reload: 'Reload', retry: 'Retry', failed: 'Automatic save failed. Your edits are retained; please retry.',
+        title: 'Interface colors', hint: 'Changes apply and save automatically. Page/sidebar use default colors; other empty fields follow DSH. Workspace images take priority; DSH controls light/dark mode.',
+        light: 'Light palette', dark: 'Dark palette', follow: 'Reset to defaults', opacity: 'Opacity', pickColor: 'Choose color', choose: 'Choose preset…', invalid: 'Enter #RRGGBB or #RRGGBBAA; leave blank for the default palette.', unsupported: 'This DSH version has no native theme override API; colors will not be applied.', shared: 'Dialog colors also affect shared elevated surfaces. Sidebar colors unify its materials and gradients. Text, masks and interaction states retain DSH settings.', reload: 'Reload', retry: 'Retry', failed: 'Automatic save failed. Your edits are retained; please retry.',
       }
       const copy = value => JSON.parse(JSON.stringify(value))
       const fieldId = React.useId()
@@ -1024,6 +1115,15 @@ window.__ModuleLoader__.load({
       ])
     }
 
+    // Keep the toolbar/tabs outside the scroll viewport so transparent tabs
+    // never share their painted area with the scrolling settings content.
+    function SettingsLayout({ toolbar, children }) {
+      return h('div', { className: 'dsoc-settings' }, [
+        toolbar ? h('div', { key: 'header', className: 'dsoc-sticky' }, toolbar) : null,
+        h('div', { key: 'scroll', className: 'dsoc-settings-scroll' }, children),
+      ])
+    }
+
     function ProfileSettings(props) {
       const { view = 'page', t } = props
       const [phase, setPhase] = useState('loading')
@@ -1038,6 +1138,9 @@ window.__ModuleLoader__.load({
       const [settings, setSettings] = useState({ activeNote: true, enabled: true })
       const [vaults, setVaults] = useState([])
       const [validationVaultId, setValidationVaultId] = useState('')
+      const [hostVault, setHostVault] = useState(vaultContext.getHost)
+      const effectiveVaultId = hostVault.present ? hostVault.vaultId || '' : validationVaultId
+      useEffect(() => vaultContext.subscribeHost(setHostVault), [])
       const [skillsData, setSkillsData] = useState(null)
       const [skillsError, setSkillsError] = useState(false)
       const [skillsPending, setSkillsPending] = useState(() => new Set())
@@ -1088,13 +1191,12 @@ window.__ModuleLoader__.load({
           ? t('profile.loading')
           : t('profile.summary', {
             source: payload.source === 'custom' ? t('profile.custom') : t('profile.bundled'),
-            count: payload.charCount,
           }))
       }
 
       if (phase === 'loading') return h('div', { className: 'dsoc-note' }, t('profile.loading'))
       if (phase === 'error') {
-        return h('div', { className: 'dsoc-settings' }, [
+        return h(SettingsLayout, {}, [
           h('p', { key: 'msg', className: 'dsoc-notice dsoc-notice--error' }, t('profile.loadFailed')),
           h('button', { key: 'retry', type: 'button', className: 'dsoc-btn', onClick: () => void load() }, t('action.retry')),
         ])
@@ -1112,12 +1214,12 @@ window.__ModuleLoader__.load({
       }
 
       const openPicker = (apply) => {
-        if (validationVaultId.length === 0) {
-          setNotice({ kind: 'error', text: t('profile.pickVaultFirst') })
+        if (effectiveVaultId.length === 0) {
+          setNotice({ kind: 'error', text: t(hostVault.present ? 'profile.hostVaultUnavailable' : 'profile.pickVaultFirst') })
           return
         }
         setPicker({ folders: null, loading: true, apply })
-        callApi('vault.folders', { vaultId: validationVaultId })
+        callApi('vault.folders', { vaultId: effectiveVaultId })
           .then(value => {
             if (!alive.current) return
             setPicker(previous => previous === null ? previous : ({ ...previous, folders: value.folders ?? [], loading: false }))
@@ -1287,7 +1389,6 @@ window.__ModuleLoader__.load({
       }
 
       const toolbar = h('div', { key: 'toolbar', className: 'dsoc-settings-toolbar' }, [
-        h('span', { key: 'count', className: 'dsoc-muted' }, `${payload?.charCount ?? 0} / ${payload?.maxChars ?? 64000} ${t('profile.chars')}`),
         h('label', { key: 'enabled', className: 'dsoc-check dsoc-check--inline', title: t('profile.enabledTitle') }, [
           h('input', {
             type: 'checkbox',
@@ -1304,7 +1405,7 @@ window.__ModuleLoader__.load({
           }),
           t('profile.activeNote'),
         ]),
-        h('select', {
+        !hostVault.present ? h('select', {
           key: 'vault',
           className: 'dsoc-select dsoc-select--compact',
           value: validationVaultId,
@@ -1313,7 +1414,7 @@ window.__ModuleLoader__.load({
         }, [
           h('option', { key: 'none', value: '' }, t('profile.validationVaultNone')),
           ...vaults.filter(vault => vault.exists).map(vault => h('option', { key: vault.id, value: vault.id }, vault.label ?? vault.path)),
-        ]),
+        ]) : null,
         h('button', { key: 'update', type: 'button', className: 'dsoc-btn', disabled: Boolean(updatePending), title: t('profile.updateHint'), onClick: runUpdate }, updatePending ? t('profile.updating') : t('profile.update')),
         h('button', { key: 'source', type: 'button', className: 'dsoc-btn', onClick: sourceMode ? exitSource : enterSource }, sourceMode ? t('profile.formMode') : t('profile.sourceMode')),
         h('button', { key: 'reset', type: 'button', className: 'dsoc-btn', disabled: Boolean(pending), onClick: resetDefault }, t('profile.reset')),
@@ -1322,8 +1423,7 @@ window.__ModuleLoader__.load({
       ])
 
       if (sourceMode) {
-        return h('div', { className: 'dsoc-settings' }, [
-          h('div', { key: 'sticky', className: 'dsoc-sticky' }, toolbar),
+        return h(SettingsLayout, { toolbar }, [
           payload?.error ? h('p', { key: 'parse', className: 'dsoc-notice dsoc-notice--error' }, `${t('profile.parseError')} ${payload.error}`) : null,
           notice !== null ? h('p', { key: 'notice', className: `dsoc-notice dsoc-notice--${notice.kind}` }, notice.text) : null,
           h('p', { key: 'hint', className: 'dsoc-field-help' }, t('profile.sourceHint')),
@@ -1338,8 +1438,7 @@ window.__ModuleLoader__.load({
       }
 
       if (draft === null) {
-        return h('div', { className: 'dsoc-settings' }, [
-          h('div', { key: 'sticky', className: 'dsoc-sticky' }, toolbar),
+        return h(SettingsLayout, { toolbar }, [
           h('p', { key: 'msg', className: 'dsoc-notice dsoc-notice--error' }, t('profile.parseError')),
         ])
       }
@@ -1630,8 +1729,7 @@ window.__ModuleLoader__.load({
         ]
       }
 
-      return h('div', { className: 'dsoc-settings' }, [
-        h('div', { key: 'sticky', className: 'dsoc-sticky' }, [tab === 'appearance' ? null : toolbar, tabButtons]),
+      return h(SettingsLayout, { toolbar: [toolbar, tabButtons] }, [
         notice !== null ? h('p', { key: 'notice', className: `dsoc-notice dsoc-notice--${notice.kind}` }, notice.text) : null,
         h('div', { key: 'content', className: 'dsoc-settings-content', role: 'tabpanel', 'data-dsoc-tab': tab }, content),
         picker !== null ? h(FolderPickerModal, {
@@ -1664,6 +1762,16 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'locale'],
       apply(ctx) {
+        ctx.effect(() => { vaultContext.start();return () => vaultContext.stop() }, 'modularob-connectors: Obsidian vault context')
+        ctx.inject(['uiSession'], sessionCtx => {
+          sessionCtx.effect(() => {
+            const current = sessionCtx.uiSession.adapter.current
+            let untrack = () => {}
+            const follow = () => { untrack();untrack = vaultContext.track(current.getSnapshot().key) }
+            follow();const off = current.subscribe(follow)
+            return () => { off();untrack() }
+          }, 'modularob-connectors: active vault session')
+        })
         ctx.effect(() => { void appearanceController.start(); return () => appearanceController.stop() }, 'modularob-connectors: appearance')
         ctx.inject(['theme'], themeCtx => {
           themeCtx.effect(() => appearanceController.connect(themeCtx.theme), 'modularob-connectors: native theme')
