@@ -2,7 +2,7 @@ English | [简体中文](README.zh.md)
 
 # ModularOB Connectors for DeepSeek Harness
 
-Current release: **0.6.11**.
+Current release: **0.6.12**.
 
 Three things, nothing else:
 
@@ -73,13 +73,13 @@ The connector's sidebar entry and settings page are part of the web client. 0.6.
 Download the `.tgz` from the latest release, then install it for the same profile:
 
 ```sh
-dsh plugin --profile <profile> add /absolute/path/to/modularob-connectors-0.6.11.tgz
+dsh plugin --profile <profile> add /absolute/path/to/modularob-connectors-0.6.12.tgz
 ```
 
 For `dsh web`:
 
 ```sh
-dsh plugin --profile web add /absolute/path/to/modularob-connectors-0.6.11.tgz
+dsh plugin --profile web add /absolute/path/to/modularob-connectors-0.6.12.tgz
 ```
 
 You can also choose the tarball in the Plugins page.
@@ -119,7 +119,7 @@ The settings toolbar has an **Update** button. It does not require the current i
 - A release `.tgz` is preferred when present, but it is optional: the source archive is always available.
 - Personal settings are preserved. The updater copies `profile.md`, `state.json`, and `skills.json` to `$DSH_HOME/obsidian-connector/backups/update-<timestamp>/` first, and only replaces plugin code.
 - A profile customized in the settings page is stored as `profile.md` and is never replaced by the bundled default.
-- The universal updater landed in 0.6.2; the current release is 0.6.11. Users on 0.6.1 or earlier must update once manually, preferably with the archive or tarball command above; after that the button handles future releases without Git.
+- The universal updater landed in 0.6.2; the current release is 0.6.12. Users on 0.6.1 or earlier must update once manually, preferably with the archive or tarball command above; after that the button handles future releases without Git.
 
 ## Use
 
@@ -226,3 +226,7 @@ The Style tab configures light/dark backgrounds through DSH's native theme.overr
 Settings live in the running profile's modularob-connectors/appearance.json; Desktop and Web stay separate. Basic appearance works in Desktop and Web. The CLI Commander bridge adds Obsidian workspace-image transparency and automatic current-vault selection; explicit cancellation is remembered. First-paint injection restores saved colors. Invalid files are preserved. HEX RGB and RGBA colors are accepted; per-color opacity is adjustable from 0 to 100%. Existing six-digit colors remain fully opaque. Shared elevation tokens affect multiple components. Text, masks and interaction states retain DSH defaults.
 
 The CLI Commander patch also adds “打开 Deepseek Harness” beneath Obsidian’s native empty-tab actions and reuses its DSH ribbon icon. It embeds the runtime in main.js. The Web launcher uses fixed port 30890. The settings toolbar stays visible on the Style tab; the vault selector is hidden only inside Obsidian, where path pickers use the current vault. See [automatic vault behavior](docs/AUTO-VAULT.zh.md).
+
+Version 0.6.12 supports dragging files, folders and multiple selected items from Obsidian's file explorer into a DSH conversation. Drops insert native file references into the existing draft; the user sends the message. Update both the connector and the CLI Commander patch. The bridge is embedded in main.js and forwards vault paths only to the local DSH page managed by CLI Commander. Native filesystem and plain text drops keep their existing behavior.
+
+CLI Commander settings include “ModularOB 连接器”, enabled by default. Turning it off hides the DSH ribbon icon and empty-tab action immediately, including after a restart; existing DSH pages stay usable. Turning it back on restores both entries.

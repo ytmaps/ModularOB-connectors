@@ -4,6 +4,7 @@ import crypto from 'node:crypto'
 import os from 'node:os'
 import { Script } from 'node:vm'
 import { patchEmptyState } from './patch-cli-empty-state.mjs'
+import { patchConnectorSettings } from './patch-cli-connector-settings.mjs'
 
 const [pluginDir, tarball] = process.argv.slice(2)
 if (!pluginDir || !tarball) throw new Error('Usage: node scripts/patch-cli-commander.mjs <plugin-directory> <release.tgz>')
@@ -37,6 +38,11 @@ main = main.replace(/        \/\/ BEGIN MODULAROB BACKGROUND LIFECYCLE[\s\S]*?  
 const onloadAnchor = '    async onload() {\n'
 if (!main.includes(onloadAnchor)) throw new Error('Missing CLI Commander onload hook')
 main = main.replace(onloadAnchor, onloadAnchor + `        // BEGIN MODULAROB BACKGROUND LIFECYCLE\n        this.register(MODULAROB_WORKSPACE_BACKGROUND.startWorkspaceBackgroundBridge(this, ${runtime}));\n        // END MODULAROB BACKGROUND LIFECYCLE\n`)
+const dragSource = fs.readFileSync(new URL('../lib/obsidian-drag.cjs', import.meta.url), 'utf8').replace(/^module\.exports = /mu, 'return ')
+main = main.replace(/\/\/ BEGIN MODULAROB OBSIDIAN DRAG[\s\S]*?\/\/ END MODULAROB OBSIDIAN DRAG\n*/u, '')
+main = main.replace(runtimeAnchor, `// BEGIN MODULAROB OBSIDIAN DRAG\nconst MODULAROB_OBSIDIAN_DRAG = (() => {\n${dragSource}\n})();\n// END MODULAROB OBSIDIAN DRAG\n\n` + runtimeAnchor)
+main = main.replace(/        \/\/ BEGIN MODULAROB DRAG LIFECYCLE[\s\S]*?        \/\/ END MODULAROB DRAG LIFECYCLE\n/u, '')
+main = main.replace(onloadAnchor, onloadAnchor + `        // BEGIN MODULAROB DRAG LIFECYCLE\n        this.register(MODULAROB_OBSIDIAN_DRAG.startObsidianDragBridge(this, ${runtime}));\n        // END MODULAROB DRAG LIFECYCLE\n`)
 replaceMethod('    readDshWebUrl() {', '    async isDshWebRunning()', `    readDshWebUrl() {
         return ${runtime}.readUrl();
     }`)
@@ -70,6 +76,7 @@ main = main.replace(/        \/\/ Verify the offline connector[\s\S]*?checksum m
 main = main.replace('        this._dshInstalling = true;', validation + '        this._dshInstalling = true;')
 if (main.includes('dsh-web-runtime.cjs')) throw new Error('External runtime reference remains')
 main = patchEmptyState(main)
+main = patchConnectorSettings(main)
 // Check syntax before writing and keep rollback files outside the plugin.
 new Script(main, { filename: target })
 const backupDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-commander-inline-backup-'))

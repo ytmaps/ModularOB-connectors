@@ -11,7 +11,7 @@ fs.mkdirSync(out, { recursive: true })
 const packed = JSON.parse(execFileSync('npm', ['pack', '--json', '--cache', path.join(out, '.cache'), '--pack-destination', out], { cwd: root, encoding: 'utf8' }))[0]
 const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'modularob-patch-'))
 try {
-  for (const file of ['package.json', 'scripts/patch-cli-commander.mjs', 'scripts/patch-cli-empty-state.mjs', 'scripts/cli-empty-state.cjs', 'lib/web-runtime.cjs', 'lib/workspace-background.cjs', 'installers/dsh-web.sh', 'installers/dsh-web.ps1']) {
+  for (const file of ['package.json', 'scripts/patch-cli-commander.mjs', 'scripts/patch-cli-empty-state.mjs', 'scripts/patch-cli-connector-settings.mjs', 'scripts/cli-empty-state.cjs', 'lib/web-runtime.cjs', 'lib/workspace-background.cjs', 'lib/obsidian-drag.cjs', 'installers/dsh-web.sh', 'installers/dsh-web.ps1']) {
     fs.mkdirSync(path.dirname(path.join(stage, file)), { recursive: true })
     fs.copyFileSync(path.join(root, file), path.join(stage, file))
   }

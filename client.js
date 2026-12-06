@@ -222,6 +222,108 @@ function modularobVaultContext(win, callApi, changed) {
   };
 }
 
+// Match DSH's completed @file grammar, including closed quotes for folders.
+function modularobDroppedReferences(entries) {
+  if (!Array.isArray(entries) || !entries.length) return null;
+  const result = [], seen = new Set();
+  for (const entry of entries) {
+    if (typeof entry?.path !== 'string' || !/^(?:\/|[A-Za-z]:[\\/]|\\\\)/.test(entry.path) ||
+      /[\u0000-\u001f\u007f-\u009f"]/.test(entry.path)) return null;
+    const path = entry.path.replace(/[\\/]+$/, '') + (entry.directory ? '/' : '');
+    if (seen.has(path)) continue;
+    seen.add(path);
+    const mention = /\s/u.test(path) ? `@"${path}"` : `@${path}`;
+    const name = typeof entry.name === 'string' && entry.name ? entry.name : path.replace(/\/$/, '').split(/[\\/]/).pop();
+    result.push({ source: 'reference', ref: mention, label: name + (entry.directory ? '/' : ''),
+      appearance: entry.directory ? 'folder' : 'file', clipboardText: mention });
+  }
+  return result;
+}
+
+function modularobObsidianDropBridge(win, resolveInput) {
+  const type = 'application/x-modularob-obsidian-drag', doc = win.document;
+  let active = null, overlay = null, timer, depth = 0, nativeTransfer = null;
+  const hide = () => { overlay?.remove(); overlay = null; depth = 0; };
+  const showError = () => {
+    if (!overlay) {
+      overlay = doc.createElement('div'); overlay.className = 'dsoc-obsidian-drop';
+      overlay.setAttribute('role', 'status'); doc.body.appendChild(overlay);
+    }
+    const zh = (doc.documentElement.lang || win.navigator?.language || '').startsWith('zh');
+    overlay.textContent = zh ? '暂时无法添加，请打开对话后重新拖入' : 'Cannot add files now. Open a conversation and try again.';
+    overlay.classList.toggle('is-error', true);
+  };
+  const valid = () => active && Date.now() < active.expires;
+  const leaveNative = () => {
+    if (!nativeTransfer) return;
+    // DSH resets its native document-level overlay on leaving the viewport.
+    doc.documentElement.dispatchEvent(new win.DragEvent('dragleave', { bubbles: true, dataTransfer: nativeTransfer, clientX: 0, clientY: 0 }));
+    nativeTransfer = null;
+  };
+  const hover = id => {
+    if (!valid() || active.id !== id) return false;
+    if (!nativeTransfer) {
+      // This empty placeholder only drives DSH's native DropOverlay. It is
+      // never dropped, uploaded or added to the draft; commit uses real paths.
+      nativeTransfer = new win.DataTransfer();
+      nativeTransfer.items.add(new win.File([], 'obsidian-reference'));
+      doc.documentElement.dispatchEvent(new win.DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: nativeTransfer }));
+    }
+    return true;
+  };
+  const commit = id => {
+    if (!valid() || id !== active.id) return false;
+    const batch = active;
+    active = null; leaveNative(); hide(); clearTimeout(timer);
+    let accepted = false;
+    try {
+      const references = modularobDroppedReferences(batch.entries);
+      const input = references && resolveInput();
+      // Use the same atomic, admission-guarded operation as DSH's native drop.
+      if (typeof input?.addFiles === 'function') {
+        accepted = input.addFiles(references, []) === true;
+        if (accepted) input.focus();
+      }
+    } catch { /* Never replace a draft or send a message as a fallback. */ }
+    if (!accepted) { showError(); timer = setTimeout(hide, 3500); }
+    return accepted;
+  };
+  const ours = event => Array.from(event.dataTransfer?.types || []).includes(type);
+  const consume = event => { event.preventDefault(); event.stopImmediatePropagation(); };
+  const enter = event => { if (ours(event) && valid()) { consume(event); depth++; hover(active.id); } };
+  const over = event => {
+    if (!ours(event) || !valid()) return;
+    consume(event); event.dataTransfer.dropEffect = 'copy'; hover(active.id);
+  };
+  const leave = event => { if (ours(event) && --depth <= 0) { leaveNative(); hide(); } };
+  const drop = event => {
+    if (!ours(event)) return;
+    consume(event);
+    commit(event.dataTransfer.getData(type));
+  };
+  const bridge = {
+    update(value) {
+      if (typeof value?.id !== 'string' || !modularobDroppedReferences(value.entries)) return false;
+      leaveNative(); hide(); clearTimeout(timer);
+      active = { id: value.id, entries: value.entries, expires: Date.now() + 120000 };
+      timer = setTimeout(() => { active = null; leaveNative(); hide(); }, 120000);
+      return true;
+    },
+    hover,
+    leave(id) { if (active?.id === id) leaveNative(); },
+    commit,
+    clear(id) { if (!id || active?.id === id) { active = null; clearTimeout(timer); leaveNative(); hide(); } },
+  };
+  const listeners = [['dragenter', enter], ['dragover', over], ['dragleave', leave], ['drop', drop]];
+  for (const [name, listener] of listeners) doc.addEventListener(name, listener, true);
+  win.__modularobObsidianDrag = bridge;
+  return () => {
+    bridge.clear();
+    for (const [name, listener] of listeners) doc.removeEventListener(name, listener, true);
+    if (win.__modularobObsidianDrag === bridge) delete win.__modularobObsidianDrag;
+  };
+}
+
 window.__ModuleLoader__.load({
   id: 'modularob-connectors',
   factory(require) {
@@ -1762,6 +1864,15 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'locale'],
       apply(ctx) {
+        ctx.inject(['conversation', 'sessions', 'uiSession'], dragCtx => {
+          dragCtx.effect(() => modularobObsidianDropBridge(window, () => {
+            const editor = [...document.querySelectorAll('[contenteditable="true"][role="textbox"]')].find(el => el.getClientRects().length);
+            if (!editor) return null;
+            const id = dragCtx.uiSession.adapter.current.getSnapshot().key;
+            const binding = id && dragCtx.sessions.binding(id);
+            return binding ? dragCtx.conversation.input.for(binding.ctx) : null;
+          }), 'modularob-connectors: Obsidian file drop')
+        })
         ctx.effect(() => { vaultContext.start();return () => vaultContext.stop() }, 'modularob-connectors: Obsidian vault context')
         ctx.inject(['uiSession'], sessionCtx => {
           sessionCtx.effect(() => {

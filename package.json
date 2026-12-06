@@ -1,6 +1,6 @@
 {
   "name": "modularob-connectors",
-  "version": "0.6.11",
+  "version": "0.6.12",
   "private": false,
   "description": "ModularOB Connectors: official Obsidian connector skills plus a per-conversation vault picker for DeepSeek Harness.",
   "type": "module",

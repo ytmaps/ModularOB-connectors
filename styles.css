@@ -122,5 +122,7 @@ html[data-dsoc-workspace-background] body {
 .dsoc-main-head { flex:none; display:flex; align-items:center; gap:8px; height:48px; margin:0 -16px 10px; padding:0 16px; background:var(--dsw-alias-bg-base); border-bottom:1px solid var(--dsw-alias-border-l1); }
 .dsoc-main-panel > .dsoc-settings { flex:1; max-height:none; }
 .dsoc-main-title { font-size:16px; font-weight:600; }
+.dsoc-obsidian-drop { position:fixed; inset:12px; z-index:10000; display:flex; align-items:center; justify-content:center; padding:24px; box-sizing:border-box; pointer-events:none; border:2px dashed var(--dsw-alias-brand-primary, #5378d7); border-radius:16px; background:color-mix(in srgb, var(--dsw-alias-bg-base, #fff) 88%, transparent); color:var(--dsw-alias-label-primary, #303030); font-size:16px; }
+.dsoc-obsidian-drop.is-error { inset:auto 16px 24px; border-style:solid; border-width:1px; padding:14px; font-size:13px; }
 @media (max-width: 1000px) { .dsoc-card-grid { grid-template-columns:1fr; } }
 @media (max-width: 640px) { .dsoc-grid { grid-template-columns:1fr; } }

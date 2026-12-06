@@ -14,12 +14,27 @@ test('patch generates a standalone runtime and can be reapplied without its old 
     await fs.writeFile(path.join(dir,'main.js'), `
 const DSH_WEB_UNIX_SCRIPT_B64 = 'old';
 const DSH_WEB_WINDOWS_SCRIPT_B64 = 'old';
+const DEFAULT_SETTINGS = {
+};
+class CLICommanderSettingTab {
+    display() {
+        el.createEl('h2',{text:'CLI Commander 设置'});
+    }
+}
 class Preflight {
     async checkPort() { return require('./dsh-web-runtime.cjs').checkPort(); }
     async checkNode() {}
 }
 class Plugin {
     async onload() {
+        const dshRibbon = {};
+        dshRibbon.addClass('dsh-web-ribbon-icon');
+    }
+    async loadSettings() {
+        this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+    }
+    async saveSettings() {
+        await this.saveData(this.settings);
     }
     readDshWebUrl() { return require('./dsh-web-runtime.cjs').readUrl(); }
     async isDshWebRunning() { return false; }
@@ -41,6 +56,11 @@ class Plugin {
     assert.doesNotMatch(first,/dsh-web-runtime\.cjs/)
     assert.doesNotMatch(first,/require\([^\n]*workspace-background/)
     assert.equal(first.split('// BEGIN MODULAROB BACKGROUND LIFECYCLE').length,2)
+    assert.equal(first.split('// BEGIN MODULAROB OBSIDIAN DRAG').length,2)
+    assert.equal(first.split('// BEGIN MODULAROB DRAG LIFECYCLE').length,2)
+    assert.doesNotMatch(first,/require\([^\n]*obsidian-drag/)
+    assert.equal(first.split('// BEGIN MODULAROB CONNECTOR SETTING').length,2)
+    assert.match(first,/modularobConnectorEnabled: true/)
     const source=first.split('// BEGIN MODULAROB INLINE WEB RUNTIME')[1].split('// END MODULAROB INLINE WEB RUNTIME')[0]
     const runtime=vm.runInNewContext(source+'\nMODULAROB_DSH_WEB_RUNTIME',{require:createRequire(import.meta.url),process,URL})
     assert.equal(runtime.parseUrl('http://127.0.0.1:12345/?token=valid').port,'12345')

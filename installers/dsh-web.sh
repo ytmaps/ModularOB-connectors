@@ -56,8 +56,8 @@ echo "PROGRESS 50 安装 ModularOB Connectors"
 if [ -n "${DSH_CONNECTOR_TARBALL:-}" ] && [ -f "$DSH_CONNECTOR_TARBALL" ]; then
   dsh plugin --profile web add "$DSH_CONNECTOR_TARBALL" --loglevel=error
 else
-  dsh plugin --profile web add modularob-connectors@0.6.11 --registry="${DSH_NPM_REGISTRY:-https://registry.npmmirror.com/}" --loglevel=error ||
-    dsh plugin --profile web add modularob-connectors@0.6.11 --registry=https://registry.npmjs.org/ --loglevel=error
+  dsh plugin --profile web add modularob-connectors@0.6.12 --registry="${DSH_NPM_REGISTRY:-https://registry.npmmirror.com/}" --loglevel=error ||
+    dsh plugin --profile web add modularob-connectors@0.6.12 --registry=https://registry.npmjs.org/ --loglevel=error
 fi
 # Only retire the legacy name after the replacement installed successfully.
 if grep -q '"@local/dsh-obsidian-connector"' "${DSH_HOME:-$HOME/.dsh}/profiles/web/package.json" 2>/dev/null; then
