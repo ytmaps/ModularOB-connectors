@@ -46,9 +46,9 @@ if ($env:DSH_CONNECTOR_TARBALL -and (Test-Path $env:DSH_CONNECTOR_TARBALL)) {
   & dsh plugin --profile web add $env:DSH_CONNECTOR_TARBALL --loglevel=error
 } else {
   $registry = if ($env:DSH_NPM_REGISTRY) { $env:DSH_NPM_REGISTRY } else { 'https://registry.npmmirror.com/' }
-  & dsh plugin --profile web add modularob-connectors@0.6.8 "--registry=$registry" --loglevel=error
+  & dsh plugin --profile web add modularob-connectors@0.6.9 "--registry=$registry" --loglevel=error
   if ($LASTEXITCODE -ne 0) {
-    & dsh plugin --profile web add modularob-connectors@0.6.8 --registry=https://registry.npmjs.org/ --loglevel=error
+    & dsh plugin --profile web add modularob-connectors@0.6.9 --registry=https://registry.npmjs.org/ --loglevel=error
   }
 }
 if ($LASTEXITCODE -ne 0) { throw 'Connector installation failed; existing plugin preserved' }

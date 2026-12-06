@@ -7,11 +7,13 @@
  */
 
 import path from 'node:path'
+import { createAppearanceStore, registerAppearanceEvents, bootstrapStyle } from './lib/appearance.js'
 import { registerVaultApi } from './lib/api.js'
 import { createObsidianService } from './lib/obsidian.js'
 import { createProfileStore } from './lib/profile.js'
 import { createSkillManager } from './lib/skills.js'
 import { createUpdater } from './lib/update.js'
+import { registerStylesheet } from './lib/styles.js'
 import { registerObsidianFileTool } from './lib/tool.js'
 
 /** Bundle row id. */
@@ -26,7 +28,21 @@ export const inject = ['tools']
  */
 export function apply(ctx, config) {
   const obsidian = createObsidianService(config)
+  ctx.inject(['webServer'], webCtx => {
+    webCtx.effect(() => registerStylesheet(webCtx), 'modularob-connectors: stylesheet')
+  })
   const profile = createProfileStore()
+  const profileContext = ctx.get('profileContext')
+  // Never share appearance implicitly between Desktop and Web profiles.
+  const appearance = profileContext?.dir ? createAppearanceStore({
+    file: path.join(profileContext.dir, 'modularob-connectors', 'appearance.json'),
+    profile: profileContext.name, enabled: () => obsidian.getPreferences().enabled,
+  }) : null
+  ctx.on('webserver/index-inject', table => {
+    if (!appearance || !obsidian.getPreferences().enabled) return
+    const text = bootstrapStyle(appearance.snapshot().appearance)
+    if (text) table.push({ kind: 'style', text })
+  })
   const skillManager = createSkillManager(ctx, {
     stateFile: path.join(path.dirname(obsidian.stateFile), 'skills.json'),
   })
@@ -34,6 +50,7 @@ export function apply(ctx, config) {
     getPluginManager: () => ctx.get('pluginManager'),
     stateDir: path.dirname(obsidian.stateFile),
     logger: ctx.logger,
+    extraStateFiles: appearance ? { 'appearance.json': appearance.file } : {},
   })
   // Active-note snapshots, refreshed once at the start of each turn.
   const activeNotes = new Map()
@@ -68,6 +85,7 @@ export function apply(ctx, config) {
 
   ctx.effect(() => obsidian.onPreferences(() => {
     syncTool()
+    appearance?.notify()
     skillManager.setSuspended(!obsidian.getPreferences().enabled)
   }), 'modularob-connectors: master switch')
 
@@ -128,8 +146,9 @@ export function apply(ctx, config) {
 
   ctx.inject(['webServer', 'connection'], (webCtx) => {
     webCtx.effect(
-      () => registerVaultApi(webCtx, obsidian, { connection: webCtx.connection, profile, skills: skillManager, updater }),
+      () => registerVaultApi(webCtx, obsidian, { connection: webCtx.connection, profile, skills: skillManager, updater, appearance }),
       'modularob-connectors: vault api',
     )
+    if (appearance) webCtx.effect(() => registerAppearanceEvents(webCtx, webCtx.connection, appearance), 'modularob-connectors: appearance events')
   })
 }

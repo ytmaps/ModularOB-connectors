@@ -1,6 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
+import os from 'node:os'
+import { Script } from 'node:vm'
 
 const [pluginDir, tarball] = process.argv.slice(2)
 if (!pluginDir || !tarball) throw new Error('Usage: node scripts/patch-cli-commander.mjs <plugin-directory> <release.tgz>')
@@ -19,7 +21,14 @@ function replaceMethod(start, end, replacement) {
   if (a < 0 || b < 0) throw new Error(`Unknown CLI Commander layout: ${start.trim()}`)
   main = main.slice(0, a) + replacement + '\n\n' + main.slice(b)
 }
-const runtime = `require(require('path').join(this.app.vault.adapter.basePath, this.manifest.dir, 'dsh-web-runtime.cjs'))`
+// Generate a self-contained entry point; built-in Node modules remain local.
+const runtimeSource = fs.readFileSync(new URL('../lib/web-runtime.cjs', import.meta.url), 'utf8').replace(/^module\.exports = /mu, 'return ')
+const inlineRuntime = `// BEGIN MODULAROB INLINE WEB RUNTIME\nconst MODULAROB_DSH_WEB_RUNTIME = (() => {\n${runtimeSource}\n})();\n// END MODULAROB INLINE WEB RUNTIME\n`
+main = main.replace(/\/\/ BEGIN MODULAROB INLINE WEB RUNTIME[\s\S]*?\/\/ END MODULAROB INLINE WEB RUNTIME\n*/u, '')
+const runtimeAnchor = 'const DSH_WEB_UNIX_SCRIPT_B64 = '
+if (!main.includes(runtimeAnchor)) throw new Error('Missing installer runtime anchor')
+main = main.replace(runtimeAnchor, inlineRuntime + '\n' + runtimeAnchor)
+const runtime = 'MODULAROB_DSH_WEB_RUNTIME'
 replaceMethod('    readDshWebUrl() {', '    async isDshWebRunning()', `    readDshWebUrl() {
         return ${runtime}.readUrl();
     }`)
@@ -27,7 +36,7 @@ replaceMethod('    async isDshWebRunning()', '    async openInDshWebViewer(', ` 
         return ${runtime}.isRunning(this.readDshWebUrl());
     }`)
 replaceMethod('    async checkPort()', '    async checkNode()', `    async checkPort() {
-        return require(require('path').join(this.plugin.app.vault.adapter.basePath, this.plugin.manifest.dir, 'dsh-web-runtime.cjs')).checkPort();
+        return ${runtime}.checkPort();
     }`)
 if (main.includes('    async releasePort()')) replaceMethod('    async releasePort()', '    async checkObsidian()', '')
 main = main.replace(/            \} else if \(check.id === 'port'\) \{[\s\S]*?(?=            \} else if \(check.id === 'dsh'\))/u, '')
@@ -46,10 +55,15 @@ const validation = `        // Verify the offline connector before invoking the 
 `
 main = main.replace(/        \/\/ Verify the offline connector[\s\S]*?checksum mismatch'\);\n/u, '')
 main = main.replace('        this._dshInstalling = true;', validation + '        this._dshInstalling = true;')
-// Refuse an unexpected target before any write; retain a dated backup.
-const backup = `${target}.backup-${Date.now()}`
+if (main.includes('dsh-web-runtime.cjs')) throw new Error('External runtime reference remains')
+// Check syntax before writing and keep rollback files outside the plugin.
+new Script(main, { filename: target })
+const backupDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-commander-inline-backup-'))
+const backup = path.join(backupDir, 'main.js')
 fs.copyFileSync(target, backup)
+const oldRuntime = path.join(pluginDir, 'dsh-web-runtime.cjs')
+if (fs.existsSync(oldRuntime)) fs.copyFileSync(oldRuntime, path.join(backupDir, 'dsh-web-runtime.cjs'))
 fs.copyFileSync(tarball, path.join(pluginDir, `modularob-connectors-${version}.tgz`))
-fs.copyFileSync(new URL('../lib/web-runtime.cjs', import.meta.url), path.join(pluginDir, 'dsh-web-runtime.cjs'))
 fs.writeFileSync(target, main)
+fs.rmSync(oldRuntime, { force: true })
 console.log(`Updated ${target}\nBackup: ${backup}\nConnector SHA256: ${digest}`)

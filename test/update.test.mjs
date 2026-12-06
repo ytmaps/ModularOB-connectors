@@ -249,3 +249,14 @@ test('registry updates skip prereleases and incompatible packages', async () => 
     assert.equal((await updater.check()).latestVersion, '0.6.2')
   } finally { await cleanup() }
 })
+
+test('update backup includes the current profile appearance file', async () => {
+  const { stateDir, manager, fetchImpl, cleanup } = await setup()
+  try {
+    const file = path.join(stateDir, 'profile-appearance.json')
+    await fsp.writeFile(file, '{"schema":1,"custom":"preserved"}\n')
+    const updater = createUpdater({ getPluginManager: () => manager, stateDir, fetchImpl, extraStateFiles: { 'appearance.json': file } })
+    const applied = await updater.apply()
+    assert.equal(await fsp.readFile(path.join(applied.backupDir, 'appearance.json'), 'utf8'), '{"schema":1,"custom":"preserved"}\n')
+  } finally { await cleanup() }
+})

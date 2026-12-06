@@ -1,12 +1,155 @@
+// Store opacity as HEX alpha; legacy six-digit colors remain fully opaque.
+function modularobColorParts(value, fallback = '#ffffff') {
+  const valid = /^#[a-f0-9]{6}(?:[a-f0-9]{2})?$/i.test(value || '');
+  const hex = valid ? value.slice(0, 7) : fallback;
+  const alpha = valid && value.length === 9 ? parseInt(value.slice(7), 16) : 255;
+  return { hex, alpha, percent: Math.round(alpha * 100 / 255) };
+}
+function modularobWithOpacity(value, percent, fallback = '#ffffff') {
+  const alpha = Math.round(Math.max(0, Math.min(100, Number(percent))) * 255 / 100);
+  return modularobColorParts(value, fallback).hex + (alpha === 255 ? '' : alpha.toString(16).padStart(2, '0'));
+}
+
+// Presets live in one registry. Floral canvas colors match backgroundPrimary.
+function modularobMixHex(base, target, weight) {
+  const channel = offset => Math.round(parseInt(base.slice(offset, offset + 2), 16) * (1 - weight) + parseInt(target.slice(offset, offset + 2), 16) * weight).toString(16).padStart(2, '0');
+  return '#' + [1, 3, 5].map(channel).join('');
+}
+function modularobAppearancePresets() {
+  const fields = ['canvas', 'input', 'bubble', 'sidebar', 'dialog', 'menu', 'card'];
+  const fromArray = colors => Object.fromEntries(fields.map((field, i) => [field, colors[i]]));
+  const floralPalette = (base, mode) => {
+    const light = mode === 'light';
+    return {
+      canvas: base,
+      input: modularobMixHex(base, '#ffffff', light ? 0.28 : 0.06),
+      bubble: modularobMixHex(base, light ? '#000000' : '#ffffff', light ? 0.045 : 0.10),
+      sidebar: modularobMixHex(base, '#000000', light ? 0.035 : 0.10),
+      dialog: modularobMixHex(base, '#ffffff', light ? 0.42 : 0.10),
+      menu: modularobMixHex(base, '#ffffff', light ? 0.36 : 0.08),
+      card: modularobMixHex(base, '#ffffff', light ? 0.16 : 0.04),
+    };
+  };
+  return [
+    { id: 'default', zh: '默认', en: 'Default', palettes: {
+      light: fromArray(fields.map(() => '')),
+      dark: fromArray(fields.map(() => '')),
+    } },
+    { id: 'warm', zh: '暖纸', en: 'Warm paper', palettes: {
+      light: fromArray(['#f6f1e7','#fffaf1','#eee4d1','#eae1d1','#fffaf1','#fffaf1','#f0e8d9']),
+      dark: fromArray(['#26231f','#322e28','#3c352b','#201e1a','#38332c','#38332c','#302c26']),
+    } },
+    { id: 'slate', zh: '石墨', en: 'Graphite', palettes: {
+      light: fromArray(['#f3f4f6','#ffffff','#e5e7eb','#e8eaed','#ffffff','#ffffff','#eaedf1']),
+      dark: fromArray(['#181c22','#232933','#2b3340','#14181e','#2b323d','#2b323d','#222831']),
+    } },
+    ...[
+      { id: 'ranunculus', zh: '洋牡丹', en: 'Ranunculus', light: '#f7f1e8', dark: '#39342d' },
+      { id: 'hydrangea', zh: '绣球', en: 'Hydrangea', light: '#dce3e4', dark: '#2f383e' },
+      { id: 'freesia', zh: '香雪兰', en: 'Freesia', light: '#e8efe3', dark: '#3f443c' },
+      { id: 'campanula', zh: '风铃', en: 'Campanula', light: '#fcf9f4', dark: '#303631' },
+      { id: 'rose', zh: '玫瑰', en: 'Rose', light: '#fff5f5', dark: '#4b2e34' },
+    ].map(seed => ({ id: seed.id, zh: seed.zh, en: seed.en, palettes: { light: floralPalette(seed.light, 'light'), dark: floralPalette(seed.dark, 'dark') } })),
+  ];
+}
+
+// Per-field autosave: preview immediately, serialize writes, coalesce newer edits.
+function modularobAppearanceController(win, callApi) {
+  let runtime = null, removeLayer = null, signature = '', applying = false;
+  let snapshot = null, source = null, stopped = false, scheduled = false, inFlight = null, sequence = 0;
+  const clientId = win.crypto.randomUUID().replace(/-/g, '');
+  const pending = new Map(), listeners = new Set();
+  let status = { phase: 'loading', snapshot: null, appearance: null, supported: false, error: null, syncError: null };
+  const effective = () => {
+    if (!snapshot) return null;
+    const value = JSON.parse(JSON.stringify(snapshot.appearance)); value.enabled = true;
+    for (const changes of [inFlight, pending]) for (const edit of changes?.values() || []) value[edit.mode][edit.field] = edit.value;
+    return value;
+  };
+  const notify = () => { status = { ...status, snapshot, appearance: effective(), supported: typeof runtime?.overrideTokens === 'function', saving: !!inFlight || pending.size > 0 }; for (const listener of listeners) listener(status); };
+  const removeBootstrap = () => win.document.querySelectorAll('style').forEach(el => { if (el.textContent.startsWith('/* modularob appearance bootstrap */')) el.remove(); });
+  const render = () => {
+    if (applying || !snapshot || !runtime) return;
+    const config = effective(), mode = runtime.getTheme().active.colorScheme, tokens = {};
+    if (snapshot.connectorEnabled) for (const field of snapshot.fields) {
+      const color = config[mode][field.id]; if (!color) continue;
+      for (const name of field.tokens) tokens[name] = { light: color, dark: color };
+      for (const name of field.clear || []) tokens[name] = { light: 'transparent', dark: 'transparent' };
+    }
+    const nextSignature = mode + JSON.stringify(tokens); if (nextSignature === signature) return;
+    applying = true;
+    try {
+      if (typeof runtime.overrideTokens !== 'function') { removeBootstrap(); return; }
+      const next = Object.keys(tokens).length ? runtime.overrideTokens('modularob-connectors.appearance', tokens) : null;
+      removeLayer?.(); removeLayer = next; signature = nextSignature; removeBootstrap();
+    } finally { applying = false; }
+  };
+  const adopt = value => {
+    if (stopped || (snapshot && value.revision < snapshot.revision)) return;
+    snapshot = value; status = { ...status, phase: 'ready', error: pending.size ? status.error : null, syncError: null }; render(); notify();
+  };
+  const schedule = () => {
+    if (scheduled || stopped || inFlight || !pending.size) return;
+    scheduled = true; Promise.resolve().then(() => { scheduled = false; void pump(); });
+  };
+  const pump = async () => {
+    if (stopped || inFlight || !pending.size) return;
+    const batch = new Map(pending); pending.clear(); inFlight = batch; notify();
+    let success = false;
+    try {
+      const value = await callApi('appearance.patch', { changes: [...batch.values()], clientId, sequence: ++sequence });
+      inFlight = null; status = { ...status, error: null }; adopt(value); success = true;
+    } catch (error) {
+      for (const [key, edit] of batch) if (!pending.has(key)) pending.set(key, edit);
+      inFlight = null; status = { ...status, error: error.message };
+    }
+    if (!stopped) { render(); notify(); if (success) schedule(); }
+  };
+  const flushOnHide = () => {
+    if (stopped || !pending.size) return;
+    const final = new Map([...(inFlight || []), ...pending]);
+    // A later sequence prevents an older, slower request overwriting this flush.
+    void callApi('appearance.patch', { changes: [...final.values()], clientId, sequence: ++sequence }).catch(() => {});
+  };
+  return {
+    get: () => status,
+    subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
+    connect(theme) { runtime = theme; signature = ''; render(); notify(); return () => { removeLayer?.(); removeLayer = null; runtime = null; signature = ''; notify(); }; },
+    refresh: render,
+    edit(changes) {
+      for (const edit of changes) {
+        if (!snapshot || !['light', 'dark'].includes(edit.mode) || !snapshot.fields.some(f => f.id === edit.field) || (edit.value !== '' && !/^#[a-f0-9]{6}(?:[a-f0-9]{2})?$/i.test(edit.value))) throw Error('Invalid color edit');
+        pending.set(edit.mode + '.' + edit.field, { ...edit });
+      }
+      status = { ...status, error: null }; render(); notify(); schedule();
+    },
+    retry() { status = { ...status, error: null }; notify(); schedule(); },
+    async start() {
+      stopped = false;
+      try {
+        adopt(await callApi('appearance.get')); if (stopped) return;
+        source = new win.EventSource('/modularob-connectors/appearance/events');
+        source.onmessage = event => { try { adopt(JSON.parse(event.data)); } catch {} };
+        source.onopen = () => { if (pending.size) { status = { ...status, error: null }; schedule(); } };
+        source.onerror = () => { if (!stopped) { status = { ...status, syncError: 'Connection interrupted; reconnecting…' }; notify(); } };
+        win.addEventListener?.('pagehide', flushOnHide);
+      } catch (error) { if (!stopped) { removeBootstrap(); status = { ...status, phase: 'error', error: error.message }; notify(); } }
+    },
+    stop() { flushOnHide(); stopped = true; win.removeEventListener?.('pagehide', flushOnHide); source?.close(); source = null; removeLayer?.(); removeLayer = null; removeBootstrap(); signature = ''; },
+  };
+}
+
 window.__ModuleLoader__.load({
   id: 'modularob-connectors',
   factory(require) {
     const React = require('react')
     const h = React.createElement
+    const APPEARANCE_PRESETS = modularobAppearancePresets()
     const { useEffect, useRef, useState } = React
 
     const NS = 'modularobConnectors'
     const API_PATH = '/modularob-connectors/api'
+    const appearanceController = modularobAppearanceController(window, callApi)
 
     const API_URL = (() => {
       try {
@@ -59,6 +202,7 @@ window.__ModuleLoader__.load({
       'profile.tab.creation': 'Creation',
       'profile.tab.body': 'Body & workflow',
       'profile.tab.skills': 'SKILLS',
+      'profile.tab.appearance': 'Style',
       'profile.tab.advanced': 'Advanced',
       'profile.skills.summary': 'Bundled skills · {enabled} of {total} enabled',
       'profile.skills.builtin': 'Bundled',
@@ -180,6 +324,7 @@ window.__ModuleLoader__.load({
       'profile.tab.creation': '创建默认',
       'profile.tab.body': '正文 / 工作流',
       'profile.tab.skills': 'SKILLS',
+      'profile.tab.appearance': '样式',
       'profile.tab.advanced': '高级',
       'profile.skills.summary': '内置技能 · 已启用 {enabled} / {total}',
       'profile.skills.builtin': '内置',
@@ -258,108 +403,6 @@ window.__ModuleLoader__.load({
       'profile.advancedHint': '这里显示未识别字段和解析警告；原始 profile 请用“源码”。',
     }
 
-    const CSS = `
-.dsoc-row { box-sizing:border-box; display:flex; align-items:center; gap:6px; width:auto; min-width:100%; height:34px; padding:0 8px; border:none; border-radius:var(--dsw-radius-md, 8px); background:transparent; color:var(--dsw-alias-label-primary); font-size:13px; line-height:20px; cursor:pointer; text-align:left; outline:none; }
-.dsoc-row:hover, .dsoc-row:focus-visible { background:var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); }
-.dsoc-row-label { flex:0 0 auto; white-space:nowrap; }
-.dsoc-row-value { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:right; color:var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
-.dsoc-chevron { flex:0 0 auto; color:var(--dsw-alias-menu-icon, currentColor); }
-.dsoc-row-logo { flex:0 0 auto; display:block; }
-.dsoc-options { display:flex; flex-direction:column; max-height:180px; overflow-y:auto; overscroll-behavior:contain; }
-.dsoc-divider { flex:none; height:1px; margin:4px 6px; background:var(--dsw-alias-border-l1); }
-.dsoc-option--clear { color:var(--dsw-alias-label-secondary); }
-.dsoc-clear-mark { flex:0 0 auto; }
-.dsoc-model { display:inline-flex; align-items:center; gap:5px; min-width:0; }
-.dsoc-model-logo { flex:0 0 auto; display:block; }
-.dsoc-model-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.dsoc-model-badge { flex:0 0 auto; padding:1px 5px; border-radius:999px; background:var(--dsw-alias-bg-layer-2); color:var(--dsw-alias-label-secondary); font-size:10px; line-height:1.4; }
-.dsoc-pane { display:flex; flex-direction:column; }
-.dsoc-option { display:flex; align-items:center; gap:8px; width:100%; min-height:34px; padding:0 8px; border:none; border-radius:var(--dsw-radius-md, 8px); background:transparent; color:var(--dsw-alias-label-primary); font-size:13px; line-height:20px; text-align:left; cursor:pointer; outline:none; }
-.dsoc-option:hover, .dsoc-option:focus-visible { background:var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); }
-.dsoc-option:disabled { opacity:.55; cursor:default; }
-.dsoc-option:disabled:hover { background:transparent; }
-.dsoc-option-label { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.dsoc-option-note { flex:0 0 auto; color:var(--dsw-alias-label-secondary); font-size:11px; }
-.dsoc-check { flex:0 0 auto; color:var(--dsw-alias-brand-primary); }
-.dsoc-note { padding:6px 8px; color:var(--dsw-alias-label-secondary); font-size:12px; }
-
-.dsoc-cfg { display:flex; flex-direction:column; gap:10px; }
-.dsoc-cfg-hint { margin:0; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:1.55; }
-.dsoc-cfg-text { box-sizing:border-box; width:100%; min-height:420px; resize:vertical; padding:10px 12px; border-radius:8px; border:1px solid var(--dsw-alias-border-l1); background:var(--dsw-alias-bg-base); color:var(--dsw-alias-label-primary); font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:12px; line-height:1.55; }
-.dsoc-cfg-text:focus-visible { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:-1px; }
-.dsoc-cfg-foot { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-.dsoc-cfg-meta { flex:1 1 auto; min-width:0; color:var(--dsw-alias-label-secondary); font-size:12px; }
-.dsoc-cfg-notice { margin:0; font-size:12px; }
-.dsoc-cfg-notice--error { color:var(--dsw-alias-state-error-primary); }
-.dsoc-cfg-notice--success { color:var(--dsw-alias-state-success-primary); }
-.dsoc-cfg-confirm { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:8px 10px; border:1px solid var(--dsw-alias-state-warn-primary); border-radius:8px; }
-.dsoc-btn { height:28px; padding:0 10px; border-radius:6px; border:1px solid var(--dsw-alias-border-l2); background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); font:inherit; font-size:12px; cursor:pointer; }
-.dsoc-btn:hover { background:var(--dsw-alias-bg-layer-2); }
-.dsoc-btn:disabled { opacity:.55; cursor:default; }
-.dsoc-btn--primary { border-color:var(--dsw-alias-brand-primary); color:var(--dsw-alias-brand-primary); background:transparent; }
-.dsoc-cfg-summary { color:var(--dsw-alias-label-secondary); font-size:12px; }
-
-.dsoc-settings { display:flex; flex-direction:column; gap:10px; }
-.dsoc-sticky { position:sticky; top:0; z-index:3; display:flex; flex-direction:column; gap:8px; background:var(--dsw-alias-bg-base); padding:2px 0 0; }
-.dsoc-sticky .dsoc-tabbar { background:var(--dsw-alias-bg-base); }
-.dsoc-settings-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
-.dsoc-settings-toolbar .dsoc-muted { flex:1 1 auto; min-width:100px; }
-.dsoc-tabbar { display:flex; align-items:center; gap:4px; border-bottom:1px solid var(--dsw-alias-border-l1); }
-.dsoc-tabs { display:flex; flex-wrap:wrap; align-items:center; gap:2px; flex:1 1 auto; }
-.dsoc-tabs-status { margin-left:auto; padding:0 4px; font-size:11px; color:var(--dsw-alias-label-secondary); white-space:nowrap; }
-.dsoc-tab { border:0; border-bottom:2px solid transparent; background:transparent; color:var(--dsw-alias-label-secondary); font:inherit; font-size:12px; padding:8px 10px; cursor:pointer; }
-.dsoc-tab--active { color:var(--dsw-alias-label-primary); border-bottom-color:var(--dsw-alias-brand-primary); }
-.dsoc-settings-content { display:flex; flex-direction:column; gap:10px; }
-.dsoc-card { display:flex; flex-direction:column; gap:8px; min-width:0; padding:10px; border:1px solid var(--dsw-alias-border-l1); border-radius:8px; background:color-mix(in srgb, var(--dsw-alias-bg-base) 95%, var(--dsw-alias-label-primary) 5%); }
-.dsoc-skill-summary { font-size:11px; color:var(--dsw-alias-label-secondary); }
-.dsoc-skill-meta { display:flex; align-items:center; gap:6px; }
-.dsoc-badge { padding:0 6px; border:1px solid var(--dsw-alias-border-l1); border-radius:999px; font-size:10px; line-height:16px; color:var(--dsw-alias-label-secondary); }
-.dsoc-skill-desc { margin:0; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:1.5; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
-.dsoc-creation-summary { display:flex; flex-direction:column; gap:2px; padding-top:8px; border-top:1px solid var(--dsw-alias-border-l1); color:var(--dsw-alias-label-secondary); font-size:11px; }
-.dsoc-card-grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; align-items:start; }
-.dsoc-card-list { display:flex; flex-direction:column; gap:10px; }
-.dsoc-btn { white-space:nowrap; }
-.dsoc-btn--small { flex:0 0 auto; min-width:48px; padding:0 8px; }
-.dsoc-icon-btn { display:inline-flex; align-items:center; justify-content:center; width:30px; min-width:30px; height:30px; padding:0; }
-.dsoc-icon-btn:hover { color:var(--dsw-alias-state-error-primary); }
-.dsoc-card-head { display:flex; align-items:center; gap:8px; }
-.dsoc-card-title { flex:1 1 auto; min-width:0; font-size:12px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.dsoc-field { display:flex; flex-direction:column; gap:4px; min-width:0; }
-.dsoc-field-label { font-size:11px; color:var(--dsw-alias-label-secondary); }
-.dsoc-field-help { margin:0; font-size:11px; color:var(--dsw-alias-label-secondary); }
-.dsoc-input, .dsoc-textarea, .dsoc-select { box-sizing:border-box; width:100%; min-width:0; padding:6px 8px; border-radius:6px; border:1px solid var(--dsw-alias-border-l1); background:var(--dsw-alias-bg-base); color:var(--dsw-alias-label-primary); font:inherit; font-size:12px; }
-.dsoc-input, .dsoc-select { height:30px; }
-.dsoc-textarea { min-height:70px; resize:vertical; }
-.dsoc-textarea--rule { min-height:52px; }
-.dsoc-textarea--body { min-height:140px; font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; line-height:1.55; }
-.dsoc-textarea--source { min-height:420px; font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; line-height:1.55; }
-.dsoc-input:focus-visible, .dsoc-textarea:focus-visible, .dsoc-select:focus-visible { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:-1px; }
-.dsoc-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-.dsoc-row-line { display:flex; align-items:center; gap:6px; min-width:0; }
-.dsoc-row-line .dsoc-input, .dsoc-row-line .dsoc-textarea { flex:1 1 auto; }
-.dsoc-row-line--top { align-items:flex-start; }
-.dsoc-checkbox-row { display:flex; flex-wrap:wrap; gap:8px; }
-.dsoc-check { display:inline-flex; align-items:center; gap:4px; font-size:12px; color:var(--dsw-alias-label-primary); }
-.dsoc-check--inline { flex:0 0 auto; }
-.dsoc-add { align-self:flex-start; border:1px dashed var(--dsw-alias-border-l2); border-radius:6px; background:transparent; color:var(--dsw-alias-label-secondary); font:inherit; font-size:12px; padding:6px 10px; cursor:pointer; }
-.dsoc-add:hover { background:var(--dsw-alias-bg-layer-2); }
-.dsoc-notice { margin:0; padding:6px 8px; border-radius:6px; font-size:12px; border:1px solid var(--dsw-alias-border-l1); }
-.dsoc-notice--error { border-color:var(--dsw-alias-state-error-primary); color:var(--dsw-alias-state-error-primary); }
-.dsoc-notice--success { border-color:var(--dsw-alias-state-success-primary); color:var(--dsw-alias-state-success-primary); }
-.dsoc-modal { position:fixed; inset:0; z-index:1300; display:flex; align-items:center; justify-content:center; background:color-mix(in srgb, var(--dsw-alias-label-primary) 20%, transparent); }
-.dsoc-modal-card { display:flex; flex-direction:column; gap:8px; width:min(520px, 90vw); max-height:70vh; padding:12px; border-radius:10px; border:1px solid var(--dsw-alias-border-l1); background:var(--dsw-alias-bg-overlay); box-shadow:var(--dsw-elevation-prominent, 0 10px 30px rgba(0,0,0,.25)); }
-.dsoc-modal-list { display:flex; flex-direction:column; gap:2px; overflow:auto; }
-.dsoc-modal-item { text-align:left; border:0; border-radius:6px; background:transparent; color:var(--dsw-alias-label-primary); font:inherit; font-size:12px; padding:7px 8px; cursor:pointer; }
-.dsoc-modal-item:hover { background:var(--dsw-alias-bg-layer-2); }
-.dsoc-select--compact { width:auto; max-width:220px; }
-.dsoc-main-panel { box-sizing:border-box; height:100%; overflow:auto; padding:0 16px 16px; }
-.dsoc-main-head { position:sticky; top:0; z-index:4; display:flex; align-items:center; gap:8px; height:48px; margin:0 -16px 10px; padding:0 16px; background:var(--dsw-alias-bg-base); border-bottom:1px solid var(--dsw-alias-border-l1); }
-.dsoc-main-panel .dsoc-sticky { top:48px; }
-.dsoc-main-title { font-size:16px; font-weight:600; }
-@media (max-width: 1000px) { .dsoc-card-grid { grid-template-columns:1fr; } }
-@media (max-width: 640px) { .dsoc-grid { grid-template-columns:1fr; } }
-
-`
 
     // Per-session vault selection shared by the menu row and the model label.
     const selectionBySession = new Map()
@@ -416,6 +459,7 @@ window.__ModuleLoader__.load({
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ method, params: params ?? {} }),
           credentials: 'same-origin',
+          keepalive: method === 'appearance.patch',
         })
       } catch {
         throw new ApiError('offline', 'fetch-failed')
@@ -721,7 +765,7 @@ window.__ModuleLoader__.load({
       return h('span', { className: 'dsoc-model' }, children)
     }
 
-    const TABS = ['collections', 'scopes', 'templates', 'creation', 'body', 'skills', 'advanced']
+    const TABS = ['collections', 'scopes', 'templates', 'creation', 'body', 'skills', 'appearance', 'advanced']
 
     function cloneModel(model) {
       return JSON.parse(JSON.stringify(model))
@@ -887,6 +931,96 @@ window.__ModuleLoader__.load({
               filtered.length === 0 ? h('div', { key: 'empty', className: 'dsoc-muted' }, t('profile.folderEmpty')) : null,
             ]),
         ]),
+      ])
+    }
+
+    // Lucide rotate-ccw, ISC license: docs/LUCIDE-LICENSE.txt.
+    function RotateCcwIcon() {
+      return h('svg', { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true, focusable: false, className: 'lucide lucide-rotate-ccw' }, [
+        h('path', { key: 'arc', d: 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8' }),
+        h('path', { key: 'arrow', d: 'M3 3v5h5' }),
+      ])
+    }
+
+    function AppearanceSettings({ t }) {
+      const chinese = t('profile.tab.appearance') === '样式'
+      const text = chinese ? {
+        title: '界面配色', hint: '修改后自动保存并立即生效，空白项使用 DSH 默认；浅色/深色模式仍由 DSH 外观设置决定。',
+        light: '浅色配色', dark: '深色配色', follow: '重置为 DSH 默认', opacity: '不透明度', pickColor: '选择颜色', choose: '选择预设…', invalid: '请输入 #RRGGBB 或 #RRGGBBAA；留空使用 DSH 默认。', unsupported: '当前 DSH 未提供原生主题覆盖接口；配色不会应用。', shared: '弹窗/浮层颜色也会影响共用该令牌的组件。侧栏配色会统一其材质和渐变，遮罩、文字、按钮状态保持 DSH 设置。', reload: '重新读取', retry: '重试保存', failed: '自动保存失败，修改已保留，请重试。',
+      } : {
+        title: 'Interface colors', hint: 'Changes apply and save automatically. Empty fields use DSH defaults; DSH still controls light/dark mode.',
+        light: 'Light palette', dark: 'Dark palette', follow: 'Reset to DSH defaults', opacity: 'Opacity', pickColor: 'Choose color', choose: 'Choose preset…', invalid: 'Enter #RRGGBB or #RRGGBBAA; leave blank for DSH defaults.', unsupported: 'This DSH version has no native theme override API; colors will not be applied.', shared: 'Dialog colors also affect shared elevated surfaces. Sidebar colors unify its materials and gradients. Text, masks and interaction states retain DSH settings.', reload: 'Reload', retry: 'Retry', failed: 'Automatic save failed. Your edits are retained; please retry.',
+      }
+      const copy = value => JSON.parse(JSON.stringify(value))
+      const fieldId = React.useId()
+      const [status, setStatus] = useState(appearanceController.get)
+      const [draft, setDraft] = useState(() => status.appearance ? copy(status.appearance) : null)
+      const [mode, setMode] = useState('light')
+      const invalidFields = useRef(new Map())
+      useEffect(() => {
+        const adopt = next => {
+          setStatus(next)
+          if (next.appearance) {
+            const value = copy(next.appearance)
+            for (const [key, color] of invalidFields.current) { const [scheme, field] = key.split('.'); value[scheme][field] = color }
+            setDraft(value)
+          }
+        }
+        adopt(appearanceController.get())
+        return appearanceController.subscribe(adopt)
+      }, [])
+      if (status.phase === 'error') return h('div', { className: 'dsoc-notice dsoc-notice--error' }, [status.error, h('button', { className: 'dsoc-btn', onClick: () => void appearanceController.start() }, text.reload)])
+      if (!draft || !status.snapshot) return h('p', { className: 'dsoc-note' }, 'Loading…')
+      const valid = value => ['light', 'dark'].every(scheme => Object.values(value[scheme]).every(v => v === '' || /^#[a-f0-9]{6}(?:[a-f0-9]{2})?$/i.test(v)))
+      const busy = !status.supported || !!status.snapshot.warning
+      const updateColor = (scheme, field, value) => {
+        const key = scheme + '.' + field
+        setDraft(previous => ({ ...previous, [scheme]: { ...previous[scheme], [field]: value } }))
+        if (value === '' || /^#[a-f0-9]{6}(?:[a-f0-9]{2})?$/i.test(value)) {
+          invalidFields.current.delete(key); appearanceController.edit([{ mode: scheme, field, value }])
+        } else invalidFields.current.set(key, value)
+      }
+      const preset = name => {
+        const selected = APPEARANCE_PRESETS.find(item => item.id === name)
+        if (!selected) return
+        invalidFields.current.clear()
+        appearanceController.edit(['light','dark'].flatMap(scheme => status.snapshot.fields.map(field => ({ mode: scheme, field: field.id, value: selected.palettes[scheme][field.id] ?? '' }))))
+      }
+      return h('section', { className: 'dsoc-appearance', 'data-modularob-appearance': '' }, [
+        h('h3', { key: 'title' }, text.title),
+        h('p', { key: 'hint', className: 'dsoc-field-help' }, text.hint),
+        !status.supported ? h('p', { key: 'unsupported', className: 'dsoc-notice dsoc-notice--error' }, text.unsupported) : null,
+        status.snapshot.warning ? h('p', { key: 'warning', className: 'dsoc-notice dsoc-notice--error' }, status.snapshot.warning) : null,
+        status.syncError ? h('p', { key: 'connection', className: 'dsoc-muted' }, status.syncError) : null,
+        status.error ? h('div', { key: 'save-error', role: 'alert', className: 'dsoc-notice dsoc-notice--error' }, [text.failed, h('button', { className: 'dsoc-btn', onClick: () => appearanceController.retry() }, text.retry)]) : null,
+        h('div', { key: 'modes', className: 'dsoc-appearance-actions' }, [
+          ...['light','dark'].map(scheme => h('button', { key: scheme, className: `dsoc-btn${scheme === mode ? ' dsoc-btn--primary' : ''}`, 'aria-pressed': scheme === mode, onClick: () => setMode(scheme) }, text[scheme])),
+          h('select', { key: 'preset', className: 'dsoc-select dsoc-select--compact', value: '', disabled: busy, 'aria-label': text.choose, onChange: e => { if(e.target.value) preset(e.target.value) } }, [h('option', { value: '', key: '' }, text.choose), ...APPEARANCE_PRESETS.map(item => h('option', { value: item.id, key: item.id }, chinese ? item.zh : item.en))]),
+        ]),
+        ...status.snapshot.fields.map(field => {
+          const value = draft[mode][field.id];
+          const label = chinese ? field.zh : field.en;
+          const parts = modularobColorParts(value, mode === 'dark' ? '#202124' : '#ffffff');
+          return h('div', { key: field.id, className: 'dsoc-appearance-row' }, [
+            h('label', { key: 'label', htmlFor: `${fieldId}-color-${mode}-${field.id}` }, label),
+            h('div', { key: 'controls', className: 'dsoc-appearance-color-controls' }, [
+              h('label', { key: 'picker', className: 'dsoc-color-swatch', title: `${label} · ${text.pickColor}` }, [
+                h('span', { key: 'paint', 'aria-hidden': true, style: { '--dsoc-swatch-color': /^#[a-f0-9]{6}(?:[a-f0-9]{2})?$/i.test(value) ? value : 'transparent' } }),
+                h('input', { key: 'input', type: 'color', value: parts.hex, disabled: busy, 'aria-label': `${label} ${text[mode]} · ${text.pickColor}`, onChange: e => { updateColor(mode,field.id,e.target.value+(parts.alpha===255?'':parts.alpha.toString(16).padStart(2,'0'))) } }),
+              ]),
+              h('input', { key: 'hex', id: `${fieldId}-color-${mode}-${field.id}`, className: 'dsoc-input', value, placeholder: '', maxLength: 9, disabled: busy, 'aria-invalid': value !== '' && !/^#[a-f0-9]{6}(?:[a-f0-9]{2})?$/i.test(value), onChange: e => { updateColor(mode,field.id,e.target.value) } }),
+              h('button', { key: 'reset', className: 'dsoc-btn dsoc-color-reset', title: text.follow, 'aria-label': `${label} · ${text.follow}`, disabled: busy || !value, onClick: () => { updateColor(mode,field.id,'') } }, h(RotateCcwIcon)),
+            ]),
+            h('div', { key: 'opacity', className: 'dsoc-appearance-opacity' }, [
+              h('label', { key: 'label', htmlFor: `${fieldId}-opacity-${mode}-${field.id}` }, text.opacity),
+              h('input', { key: 'range', id: `${fieldId}-opacity-${mode}-${field.id}`, type: 'range', min: 0, max: 100, step: 1, value: parts.percent, disabled: busy || !/^#[a-f0-9]{6}(?:[a-f0-9]{2})?$/i.test(value), 'aria-label': `${label} · ${text.opacity}`, 'aria-valuetext': `${parts.percent}%`, onChange: e => { updateColor(mode,field.id,modularobWithOpacity(value,e.target.value,parts.hex)) } }),
+              h('output', { key: 'value', htmlFor: `${fieldId}-opacity-${mode}-${field.id}` }, `${parts.percent}%`),
+            ]),
+          ]);
+        }),
+        h('p', { key: 'shared', className: 'dsoc-field-help' }, text.shared),
+        !valid(draft) ? h('p', { key: 'invalid', className: 'dsoc-notice dsoc-notice--error' }, text.invalid) : null,
+
       ])
     }
 
@@ -1486,6 +1620,8 @@ window.__ModuleLoader__.load({
             })),
             h('div', { key: 'grid', className: 'dsoc-card-grid' }, skillCards),
           ]
+      } else if (tab === 'appearance') {
+        content = h(AppearanceSettings, { t })
       } else {
         content = [
           h('p', { key: 'hint', className: 'dsoc-field-help' }, t('profile.advancedHint')),
@@ -1495,9 +1631,9 @@ window.__ModuleLoader__.load({
       }
 
       return h('div', { className: 'dsoc-settings' }, [
-        h('div', { key: 'sticky', className: 'dsoc-sticky' }, [toolbar, tabButtons]),
+        h('div', { key: 'sticky', className: 'dsoc-sticky' }, [tab === 'appearance' ? null : toolbar, tabButtons]),
         notice !== null ? h('p', { key: 'notice', className: `dsoc-notice dsoc-notice--${notice.kind}` }, notice.text) : null,
-        h('div', { key: 'content', className: 'dsoc-settings-content', role: 'tabpanel' }, content),
+        h('div', { key: 'content', className: 'dsoc-settings-content', role: 'tabpanel', 'data-dsoc-tab': tab }, content),
         picker !== null ? h(FolderPickerModal, {
           key: 'picker',
           t,
@@ -1528,10 +1664,16 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'locale'],
       apply(ctx) {
+        ctx.effect(() => { void appearanceController.start(); return () => appearanceController.stop() }, 'modularob-connectors: appearance')
+        ctx.inject(['theme'], themeCtx => {
+          themeCtx.effect(() => appearanceController.connect(themeCtx.theme), 'modularob-connectors: native theme')
+          themeCtx.on('theme/change', () => appearanceController.refresh())
+        })
         ctx.effect(() => {
-          const element = document.createElement('style')
+          const element = document.createElement('link')
           element.setAttribute('data-dsh-plugin', 'modularob-connectors')
-          element.textContent = CSS
+          element.rel = 'stylesheet'
+          element.href = new URL('modularob-connectors/styles.css', window.location.href).toString()
           document.head.appendChild(element)
           return () => element.remove()
         }, 'modularob-connectors: styles')

@@ -1,0 +1,45 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { createRequire } from 'node:module'
+import vm from 'node:vm'
+
+test('patch generates a standalone runtime and can be reapplied without its old helper', async () => {
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'cli-inline-test-'))
+  try {
+    // Minimal supported plugin structure, including the three original call sites.
+    await fs.writeFile(path.join(dir,'main.js'), `
+const DSH_WEB_UNIX_SCRIPT_B64 = 'old';
+const DSH_WEB_WINDOWS_SCRIPT_B64 = 'old';
+class Preflight {
+    async checkPort() { return require('./dsh-web-runtime.cjs').checkPort(); }
+    async checkNode() {}
+}
+class Plugin {
+    readDshWebUrl() { return require('./dsh-web-runtime.cjs').readUrl(); }
+    async isDshWebRunning() { return false; }
+    async openInDshWebViewer() {}
+    async install() {
+        this._dshInstalling = true;
+        const options={ env: { ...process.env, DSH_VAULT_PATH: vaultPath, DSH_UPDATE: options.updateDsh ? '1' : '0' }, };
+    }
+}`)
+    await fs.writeFile(path.join(dir,'release.tgz'),'fixture tarball')
+    await fs.writeFile(path.join(dir,'dsh-web-runtime.cjs'),'old helper')
+    const run=()=>execFileSync(process.execPath,['scripts/patch-cli-commander.mjs',dir,path.join(dir,'release.tgz')],{encoding:'utf8'})
+    run()
+    const first=await fs.readFile(path.join(dir,'main.js'),'utf8')
+    await assert.rejects(fs.stat(path.join(dir,'dsh-web-runtime.cjs')), {code:'ENOENT'})
+    assert.doesNotMatch(first,/dsh-web-runtime\.cjs/)
+    const source=first.split('// BEGIN MODULAROB INLINE WEB RUNTIME')[1].split('// END MODULAROB INLINE WEB RUNTIME')[0]
+    const runtime=vm.runInNewContext(source+'\nMODULAROB_DSH_WEB_RUNTIME',{require:createRequire(import.meta.url),process,URL})
+    assert.equal(runtime.parseUrl('http://127.0.0.1:12345/?token=valid').port,'12345')
+    assert.equal(runtime.parseUrl('http://127.0.0.1:3080/?token=legacy'),null)
+    assert.equal((await runtime.checkPort()).ok,true)
+    run()
+    assert.equal(await fs.readFile(path.join(dir,'main.js'),'utf8'),first)
+  } finally {await fs.rm(dir,{recursive:true,force:true})}
+})

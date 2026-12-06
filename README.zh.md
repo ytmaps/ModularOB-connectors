@@ -2,7 +2,7 @@
 
 # DeepSeek Harness 的 ModularOB 连接器
 
-当前版本：**0.6.8**。
+当前版本：**0.6.9**。
 
 只做三件事：
 
@@ -73,13 +73,13 @@ Host 与 Obsidian 在同一台电脑上运行，因此仓库发现、`obsidian_f
 下载最新 release 的 `.tgz`，为对应 profile 安装：
 
 ```sh
-dsh plugin --profile <profile> add /绝对路径/modularob-connectors-0.6.8.tgz
+dsh plugin --profile <profile> add /绝对路径/modularob-connectors-0.6.9.tgz
 ```
 
 `dsh web` 使用：
 
 ```sh
-dsh plugin --profile web add /绝对路径/modularob-connectors-0.6.8.tgz
+dsh plugin --profile web add /绝对路径/modularob-connectors-0.6.9.tgz
 ```
 
 也可以在“插件”页直接选择压缩包。
@@ -119,7 +119,7 @@ dsh plugin --profile web add https://github.com/ytmaps/ModularOB-connectors/arch
 - 有 release `.tgz` 时优先使用，但不是必需；源码归档始终可用。
 - 个人设置会保留。更新前会把 `profile.md`、`state.json`、`skills.json` 复制到 `$DSH_HOME/obsidian-connector/backups/update-<时间戳>/`，更新只替换插件代码。
 - 在设置页自定义过的 profile 保存为 `profile.md`，不会被新版内置默认值覆盖。
-- 通用更新器从 0.6.2 开始；当前版本是 0.6.8。0.6.1 及更早用户需要先手动更新一次，建议直接用上面的源码归档或压缩包命令；之后即可不依赖 Git 一键更新。
+- 通用更新器从 0.6.2 开始；当前版本是 0.6.9。0.6.1 及更早用户需要先手动更新一次，建议直接用上面的源码归档或压缩包命令；之后即可不依赖 Git 一键更新。
 
 ## 使用
 
@@ -218,3 +218,6 @@ npm run pack:check
 ```
 
 打包和发布见 [docs/PUBLISHING.md](docs/PUBLISHING.md)。
+
+
+[连接器样式设置说明](docs/APPEARANCE.zh.md)

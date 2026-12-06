@@ -2,7 +2,7 @@ English | [简体中文](README.zh.md)
 
 # ModularOB Connectors for DeepSeek Harness
 
-Current release: **0.6.8**.
+Current release: **0.6.9**.
 
 Three things, nothing else:
 
@@ -73,13 +73,13 @@ The connector's sidebar entry and settings page are part of the web client. 0.6.
 Download the `.tgz` from the latest release, then install it for the same profile:
 
 ```sh
-dsh plugin --profile <profile> add /absolute/path/to/modularob-connectors-0.6.8.tgz
+dsh plugin --profile <profile> add /absolute/path/to/modularob-connectors-0.6.9.tgz
 ```
 
 For `dsh web`:
 
 ```sh
-dsh plugin --profile web add /absolute/path/to/modularob-connectors-0.6.8.tgz
+dsh plugin --profile web add /absolute/path/to/modularob-connectors-0.6.9.tgz
 ```
 
 You can also choose the tarball in the Plugins page.
@@ -119,7 +119,7 @@ The settings toolbar has an **Update** button. It does not require the current i
 - A release `.tgz` is preferred when present, but it is optional: the source archive is always available.
 - Personal settings are preserved. The updater copies `profile.md`, `state.json`, and `skills.json` to `$DSH_HOME/obsidian-connector/backups/update-<timestamp>/` first, and only replaces plugin code.
 - A profile customized in the settings page is stored as `profile.md` and is never replaced by the bundled default.
-- The universal updater landed in 0.6.2; the current release is 0.6.8. Users on 0.6.1 or earlier must update once manually, preferably with the archive or tarball command above; after that the button handles future releases without Git.
+- The universal updater landed in 0.6.2; the current release is 0.6.9. Users on 0.6.1 or earlier must update once manually, preferably with the archive or tarball command above; after that the button handles future releases without Git.
 
 ## Use
 
@@ -218,3 +218,9 @@ npm run pack:check
 ```
 
 See [docs/PUBLISHING.md](docs/PUBLISHING.md) for packaging and publishing.
+
+## Style settings
+
+The Style tab configures light/dark backgrounds through DSH's native theme.overrideTokens API: page, composer, user bubble, sidebar, dialogs/elevated surfaces, menus and settings cards. Empty values follow DSH. Colors are enabled by default. Edits apply immediately and autosave per field, synchronizing other pages without manual Save/Cancel controls. Pending edits coalesce and stale requests cannot overwrite newer values. Warm paper, Graphite and five floral presets (Ranunculus, Hydrangea, Freesia, Campanula, Rose), plus per-field resets, are available. The Default preset clears both palettes to restore the original DSH theme. Fixed UI styles live in styles.css; JavaScript handles interaction and dynamic theme values.
+
+Settings live in the running profile's modularob-connectors/appearance.json; Desktop and Web stay separate. No Obsidian/CLI Commander bridge, browser storage or fixed port is needed. First-paint injection restores saved colors. Invalid files are preserved. HEX RGB and RGBA colors are accepted; per-color opacity is adjustable from 0 to 100%. Existing six-digit colors remain fully opaque. Shared elevation tokens affect multiple components. Text, masks and interaction states retain DSH defaults.

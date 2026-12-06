@@ -9,6 +9,7 @@ import { registerObsidianFileTool } from '../lib/tool.js'
 import { createSkillManager } from '../lib/skills.js'
 import { registerVaultApi, API_PATH } from '../lib/api.js'
 import { createProfileStore } from '../lib/profile.js'
+import { createAppearanceStore, defaultAppearance } from '../lib/appearance.js'
 
 async function setup() {
   const base = await fsp.mkdtemp(path.join(os.tmpdir(), 'dsh-obsidian-host-'))
@@ -169,7 +170,7 @@ test('vault API authenticates and dispatches', async () => {
       check: async () => ({ supported: true, currentVersion: '0.6.0', latestVersion: '0.6.1', updateAvailable: true }),
       apply: async () => ({ supported: true, currentVersion: '0.6.0', latestVersion: '0.6.1', updateAvailable: true, result: { changed: true } }),
     }
-    registerVaultApi(ctx, service, { connection, profile, skills, updater })
+    registerVaultApi(ctx, service, { connection, profile, skills, updater, appearance: createAppearanceStore({ file: path.join(base, 'appearance.json'), profile: 'test' }) })
     assert.equal(route.path, API_PATH)
 
     const call = async (payload, headers = { host: '127.0.0.1:1', authorization: 'Bearer ok' }) => {
@@ -203,6 +204,12 @@ test('vault API authenticates and dispatches', async () => {
     assert.equal((await call({ method: 'vaults' }, { host: '127.0.0.1:1' })).status, 401)
     assert.equal((await call({ method: 'vaults' }, { host: 'evil:1', authorization: 'Bearer ok' })).status, 403)
     assert.equal((await call({ method: 'nope' })).status, 400)
+    const appearance = await call({ method: 'appearance.get' })
+    assert.equal(appearance.body.value.profile, 'test')
+    const palette = defaultAppearance(); palette.enabled = true; palette.light.canvas = '#f6f1e7'
+    assert.equal((await call({ method: 'appearance.save', params: { revision: 0, appearance: palette } })).body.value.revision, 1)
+    assert.equal((await call({ method: 'appearance.save', params: { revision: 0, appearance: palette } })).body.error.code, 'appearance-conflict')
+    assert.equal((await call({ method: 'appearance.save' }, { host: '127.0.0.1:1' })).status, 401)
 
     const model = await call({ method: 'profile.model.get' })
     assert.equal(model.body.value.error, null)
