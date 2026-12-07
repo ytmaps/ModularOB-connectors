@@ -26,7 +26,12 @@ if ($env:Path -notlike "*$npmBin*") { $env:Path = "$npmBin;$env:Path" }
 
 Write-Host 'PROGRESS 8 安装 DSH CLI / pnpm（首次可能较慢）'
 # 3. install DSH CLI + pnpm if missing
-if ((-not (Get-Command dsh -ErrorAction SilentlyContinue)) -or ($env:DSH_UPDATE -eq '1')) {
+$dshReady = $false
+if (Get-Command dsh -ErrorAction SilentlyContinue) {
+  & dsh --version *> $null
+  $dshReady = $LASTEXITCODE -eq 0
+}
+if ((-not $dshReady) -or ($env:DSH_UPDATE -eq '1')) {
   Write-Host 'Installing/updating @deepseek-ai/dsh and pnpm...'
   Invoke-NpmInstall install -g --no-audit --no-fund `
     --allow-scripts=pnpm,@deepseek-ai/dsh-subprocess-local,koffi,node-pty,protobufjs `

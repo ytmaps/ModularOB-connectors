@@ -51,3 +51,7 @@ The connector uses the current DSH origin for its API and client module; the Obs
 The patcher also embeds `lib/workspace-background.cjs` in main.js and registers its lifecycle. Include this source in patch ZIP distributions. On Obsidian's trusted local DSH Web views, it enables workspace-background transparency only when the connector reports its current palette is at defaults; unloading or navigation restores the original WebView style.
 
 The fixed-port installer reuses an authenticated saved 30890 service. A foreign listener is never terminated and does not trigger a random-port fallback. DSH retains browser-session credentials in the Web profile; its launch token may rotate on restart. Already authenticated pages use the clean `http://127.0.0.1:30890/` address. CLI Commander reveals a matching loaded WebView instead of opening a duplicate, and renews an error page with the current launch URL.
+
+## Install/open entry
+
+The CLI Commander command is named “安装/打开DSH Web”; its `install-dsh-web` ID is unchanged. Before reusing a running service, it checks that a runnable DSH CLI and an intact npm connector exist on disk in the Web profile. Missing or broken installs enter npm repair even when port 30890 is still serving an old process. Saved URLs and `dshWebInstalled` are historical hints, not installation evidence. Existing services are not terminated by this check. Reload CLI Commander after patching its main.js to activate the new entry.

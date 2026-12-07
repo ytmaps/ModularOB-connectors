@@ -52,6 +52,11 @@ main = main.replace(/        \/\/ BEGIN MODULAROB VIEWER REUSE[\s\S]*?        \/
 const viewerAnchor = '    async openInDshWebViewer(url) {\n'
 if (!main.includes(viewerAnchor)) throw new Error('Missing CLI Commander viewer hook')
 main = main.replace(viewerAnchor, viewerAnchor + `        // BEGIN MODULAROB VIEWER REUSE\n        if (await ${runtime}.reuseViewer(this.app, url)) return;\n        // END MODULAROB VIEWER REUSE\n`)
+replaceMethod('    async openDshWeb()', '    openDshWebPreflight()', `    async openDshWeb() {
+        return ${runtime}.openWeb(this, message => new obsidian.Notice(message, 5000));
+    }`)
+// Keep the command ID stable so existing hotkeys still work.
+main = main.replaceAll('一键安装 DSH Web', '安装/打开DSH Web').replaceAll('一键安装DSH Web', '安装/打开DSH Web').replaceAll('键安装/打开DSH Web', '安装/打开DSH Web')
 replaceMethod('    async checkPort()', '    async checkNode()', `    async checkPort() {
         return ${runtime}.checkPort();
     }`)

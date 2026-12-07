@@ -29,7 +29,7 @@ npm_official() {
 
 echo "PROGRESS 8 安装 DSH CLI / pnpm（首次可能较慢）"
 # 2. install/update DSH CLI + pnpm
-if ! command -v dsh >/dev/null 2>&1 || [ "${DSH_UPDATE:-0}" = "1" ]; then
+if ! command -v dsh >/dev/null 2>&1 || ! dsh --version >/dev/null 2>&1 || [ "${DSH_UPDATE:-0}" = "1" ]; then
   echo "Installing/updating @deepseek-ai/dsh and pnpm..."
   npm_official install -g --prefix "$HOME/.npm-global" \
     --no-audit --no-fund \

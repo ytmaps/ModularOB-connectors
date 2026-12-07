@@ -28,6 +28,7 @@ class Preflight {
 class Plugin {
     async onload() {
         const dshRibbon = {};
+        this.addCommand({ id:'install-dsh-web', name:'一键安装 DSH Web', callback:()=>this.openDshWeb() });
         dshRibbon.addClass('dsh-web-ribbon-icon');
     }
     async loadSettings() {
@@ -41,6 +42,7 @@ class Plugin {
     async openInDshWebViewer(url) {
     }
     async openDshWeb() {}
+    openDshWebPreflight() {}
     async install() {
         this._dshInstalling = true;
         const options={ env: { ...process.env, DSH_VAULT_PATH: vaultPath, DSH_UPDATE: options.updateDsh ? '1' : '0' }, };
@@ -65,6 +67,8 @@ class Plugin {
     assert.doesNotMatch(first,/require\([^\n]*obsidian-drag/)
     assert.equal(first.split('// BEGIN MODULAROB CONNECTOR SETTING').length,2)
     assert.match(first,/modularobConnectorEnabled: true/)
+    assert.match(first,/name:'安装\/打开DSH Web'/)
+    assert.match(first,/return MODULAROB_DSH_WEB_RUNTIME\.openWeb\(this/)
     const source=first.split('// BEGIN MODULAROB INLINE WEB RUNTIME')[1].split('// END MODULAROB INLINE WEB RUNTIME')[0]
     const runtime=vm.runInNewContext(source+'\nMODULAROB_DSH_WEB_RUNTIME',{require:createRequire(import.meta.url),process,URL})
     assert.equal(runtime.parseUrl('http://127.0.0.1:12345/?token=valid').port,'12345')

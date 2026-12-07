@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 
-for (const mode of ['success', 'query-failed', 'install-failed', 'version-mismatch', 'prerelease', 'old-pnpm']) {
+for (const mode of ['success', 'query-failed', 'install-failed', 'version-mismatch', 'prerelease', 'old-pnpm', 'broken-cli']) {
   test(`Windows npm installer: ${mode}`, { skip: process.platform !== 'win32' }, async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'modularob-install-'))
     try {
@@ -29,6 +29,7 @@ function pnpm {
 function dsh {
   Add-Content -Path $env:CALLS -Value ('dsh ' + ($args -join ' '))
   $global:LASTEXITCODE = 0
+  if ($args -contains '--version') { if ($env:MODE -eq 'broken-cli') { $global:LASTEXITCODE = 1 }; return }
   if ($args -contains 'remove') { return }
   if ($env:MODE -eq 'install-failed') { $global:LASTEXITCODE = 1; return }
   $version = if ($env:MODE -eq 'version-mismatch') { '0.6.9' } else { '0.7.3' }
@@ -46,11 +47,12 @@ function dsh {
       })
       const calls = await fs.readFile(log, 'utf8')
       assert.doesNotMatch(calls, /github:|npmmirror|prefer-offline/)
-      if (mode === 'success' || mode === 'old-pnpm') {
+      if (mode === 'success' || mode === 'old-pnpm' || mode === 'broken-cli') {
         assert.equal(result.status, 0, result.stdout + result.stderr)
         assert.match(calls, /add modularob-connectors@0.7.3 --save-exact --registry=https:\/\/registry.npmjs.org\/ --minimum-release-age-exclude=modularob-connectors/)
         assert.ok(calls.indexOf('add ') < calls.indexOf('remove '))
         if (mode === 'old-pnpm') assert.match(calls, /install -g .*pnpm@latest/)
+        if (mode === 'broken-cli') assert.match(calls, /@deepseek-ai\/dsh@latest/)
       } else {
         assert.notEqual(result.status, 0)
         assert.doesNotMatch(calls, /remove/)
