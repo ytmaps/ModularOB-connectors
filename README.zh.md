@@ -4,7 +4,7 @@
 
 [![npm 版本](https://img.shields.io/npm/v/modularob-connectors)](https://www.npmjs.com/package/modularob-connectors)
 
-当前开发基线：**0.6.12**（npm）。
+当前版本：**0.6.13**。
 
 只做三件事：
 
@@ -160,8 +160,8 @@ npm run pack:check
 
 [连接器样式设置说明](docs/APPEARANCE.zh.md)
 
-0.6.12 支持工作区背景图片透明适配、自动关联当前仓库并记住明确取消、固定 30890 端口，以及空白页「打开 Deepseek Harness」入口。样式页保留工具栏；Obsidian 内路径选择默认使用当前仓库，桌面端保留仓库下拉框。配套 CLI Commander 补丁将运行时内嵌进 main.js。详见[自动关联仓库说明](docs/AUTO-VAULT.zh.md)。
+连接器支持工作区背景图片透明适配、自动关联当前仓库并记住明确取消、固定 30890 端口，以及空白页「打开 Deepseek Harness」入口。样式页保留工具栏；Obsidian 内路径选择默认使用当前仓库，桌面端保留仓库下拉框。配套 CLI Commander 补丁将运行时内嵌进 main.js。详见[自动关联仓库说明](docs/AUTO-VAULT.zh.md)。
 
-0.6.12 支持从 Obsidian 文件列表把文件、文件夹或多选项目拖入 DSH 对话页面，松开后添加原生文件引用，保留草稿并由用户决定何时发送。需要同时更新连接器和配套 CLI Commander 补丁；桥接内嵌在 main.js 中。只有当前 CLI Commander 管理的本地 DSH 网页接收仓库路径，系统文件和普通文本拖拽沿用原有行为。
+连接器支持从 Obsidian 文件列表把文件、文件夹或多选项目拖入 DSH 对话页面，松开后添加原生文件引用，保留草稿并由用户决定何时发送。需要同时更新连接器和配套 CLI Commander 补丁；桥接内嵌在 main.js 中。只有当前 CLI Commander 管理的本地 DSH 网页接收仓库路径，系统文件和普通文本拖拽沿用原有行为。
 
 CLI Commander 设置新增“ModularOB 连接器”开关，默认开启。关闭后立即隐藏 DSH Ribbon 图标和新标签页入口，重启后保留关闭状态；已有 DSH 网页仍可使用。重新开启即可恢复入口。

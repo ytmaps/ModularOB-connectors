@@ -1,6 +1,6 @@
 # Packaging and distribution
 
-Current development baseline: **0.6.12**, restored from the official npm package. The npm-only installation/update changes are development work until a future npm publication.
+Current release: **0.6.13**. Installation and updates use npm official latest. CLI Commander includes the corrected install/open checks, immediate cancellation with background cleanup, and the four-step progress interface.
 
 GitHub hosts source code and Git tags. npm official is the only connector distribution and update channel; GitHub Release assets and source archives are not installation inputs.
 

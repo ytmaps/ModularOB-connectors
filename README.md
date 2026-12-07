@@ -4,7 +4,7 @@ English | [简体中文](README.zh.md)
 
 [![npm version](https://img.shields.io/npm/v/modularob-connectors)](https://www.npmjs.com/package/modularob-connectors)
 
-Development baseline: **0.6.12** (npm).
+Current release: **0.6.13**.
 
 Three things, nothing else:
 
@@ -165,6 +165,6 @@ Settings live in the running profile's modularob-connectors/appearance.json; Des
 
 The CLI Commander patch also adds “打开 Deepseek Harness” beneath Obsidian’s native empty-tab actions and reuses its DSH ribbon icon. It embeds the runtime in main.js. The Web launcher uses fixed port 30890. The settings toolbar stays visible on the Style tab; the vault selector is hidden only inside Obsidian, where path pickers use the current vault. See [automatic vault behavior](docs/AUTO-VAULT.zh.md).
 
-Version 0.6.12 supports dragging files, folders and multiple selected items from Obsidian's file explorer into a DSH conversation. Drops insert native file references into the existing draft; the user sends the message. Update both the connector and the CLI Commander patch. The bridge is embedded in main.js and forwards vault paths only to the local DSH page managed by CLI Commander. Native filesystem and plain text drops keep their existing behavior.
+The connector supports dragging files, folders and multiple selected items from Obsidian's file explorer into a DSH conversation. Drops insert native file references into the existing draft; the user sends the message. Update both the connector and the CLI Commander patch. The bridge is embedded in main.js and forwards vault paths only to the local DSH page managed by CLI Commander. Native filesystem and plain text drops keep their existing behavior.
 
 CLI Commander settings include “ModularOB 连接器”, enabled by default. Turning it off hides the DSH ribbon icon and empty-tab action immediately, including after a restart; existing DSH pages stay usable. Turning it back on restores both entries.
