@@ -137,6 +137,6 @@ test('a background descendant holding output handles does not keep setup pending
   assert.ok(Date.now()-started<4500,'setup waited on the background process output handles')
  }finally{
   try{pid ||= Number(await fs.readFile(path.join(root,'pid'),'utf8'));if(pid>1)process.kill(pid)}catch{}
-  await fs.rm(root,{recursive:true,force:true})
+  await fs.rm(root,{recursive:true,force:true,maxRetries:10,retryDelay:100})
  }
 })

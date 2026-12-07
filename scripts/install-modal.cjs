@@ -115,6 +115,7 @@ async function install(plugin, options, context) {
     if(typeof context.preflight!=='function'||typeof context.validate!=='function')throw Error('安装器缺少前置检测或验收模块，请更新 CLI Commander。');
     const plan=await context.preflight({signal:controller.signal,onCheck:check=>modal.setCheck?.(check)});
     if(controller.signal.aborted){const error=Error('安装已取消。');error.name='AbortError';throw error;}
+    modal.setProgress?.(3,'环境检测通过，检查现有服务');
     if (context.beforeInstall) await context.beforeInstall(controller.signal);
     if (controller.signal.aborted) { const error=new Error('安装已取消。'); error.name='AbortError'; throw error; }
     modal.setProgress?.(4,'环境检测通过，准备安装');
