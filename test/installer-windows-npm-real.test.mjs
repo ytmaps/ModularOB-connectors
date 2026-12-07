@@ -18,7 +18,7 @@ test('Windows npm 11.21.3 really installs DSH and pnpm through the production bo
    DSH_HOME:path.join(root,'dsh'),DSH_NODE_DIR:nodeDir,DSH_NPM_EXECUTABLE:npm,
    DSH_CLI_EXECUTABLE:path.join(prefix,'dsh.cmd'),DSH_TARGET_CLI_VERSION:'0.2.2-rc.5',DSH_TARGET_PNPM_VERSION:'12.26.0'}
   const version=await preflight.run(npm,['--version'],{env})
-  assert.equal(version.stdout.trim(),'11.21.3')
+  assert.equal(version.trim(),'11.21.3')
   const source=await fs.readFile(new URL('../installers/dsh-web.ps1',import.meta.url),'utf8')
   const boundary=source.indexOf("Write-Host 'PROGRESS 50")
   assert.ok(boundary>0)
@@ -29,7 +29,7 @@ test('Windows npm 11.21.3 really installs DSH and pnpm through the production bo
    validate:async({env:installedEnv})=>{
     for(const [name,expected] of [['dsh','0.2.2-rc.5'],['pnpm','12.26.0']]){
      const result=await preflight.run(path.join(prefix,name+'.cmd'),['--version'],{env:installedEnv,timeout:30000})
-     assert.equal(result.stdout.trim(),expected,result.stderr)
+     assert.equal(result.trim(),expected)
     }
    },
   })
