@@ -140,9 +140,9 @@ test('a stopped service starts its installed CLI without another package install
   assert.equal(started,true)
 })
 
-test('a first installation is not labelled repair and does not emit duplicate notices',async()=>{
+for(const cli of [false,true])test('a first Web installation is not labelled repair even with a shared global CLI',async()=>{
  const notices=[];let options
  const plugin={settings:{},saveSettings:async()=>{},installDshWeb:async value=>{options=value}}
- await runtime.openWeb(plugin,message=>notices.push(message),async()=>({cli:{installed:false},connector:{installed:false},hasArtifacts:false}))
+ await runtime.openWeb(plugin,message=>notices.push(message),async()=>({cli:{installed:cli},connector:{installed:false},hasArtifacts:false}))
  assert.equal(options.repair,false);assert.deepEqual(notices,[])
 })
