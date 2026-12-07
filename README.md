@@ -4,7 +4,7 @@ English | [简体中文](README.zh.md)
 
 [![npm version](https://img.shields.io/npm/v/modularob-connectors)](https://www.npmjs.com/package/modularob-connectors)
 
-Current release: **0.6.13**.
+Current release: **0.6.14**.
 
 Three things, nothing else:
 
