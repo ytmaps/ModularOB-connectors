@@ -26,6 +26,10 @@ class Preflight {
     async checkNode() {}
 }
 class Plugin {
+    async installDshWeb() {
+        this._dshInstalling = true;
+        const options={ env: { ...process.env, DSH_VAULT_PATH: vaultPath, DSH_UPDATE: options.updateDsh ? '1' : '0' }, };
+    }
     async onload() {
         const dshRibbon = {};
         this.addCommand({ id:'install-dsh-web', name:'一键安装 DSH Web', callback:()=>this.openDshWeb() });
@@ -43,10 +47,7 @@ class Plugin {
     }
     async openDshWeb() {}
     openDshWebPreflight() {}
-    async install() {
-        this._dshInstalling = true;
-        const options={ env: { ...process.env, DSH_VAULT_PATH: vaultPath, DSH_UPDATE: options.updateDsh ? '1' : '0' }, };
-    }
+
 }`)
     await fs.writeFile(path.join(dir,'dsh-web-runtime.cjs'),'old helper')
     const run=()=>execFileSync(process.execPath,['scripts/patch-cli-commander.mjs',dir],{encoding:'utf8'})
@@ -75,10 +76,10 @@ class Plugin {
     assert.equal(runtime.parseUrl('http://127.0.0.1:3080/?token=legacy'),null)
     assert.equal((await runtime.checkPort()).ok,true)
     // Previously generated offline gates must not survive regenerating the installer.
-    const legacy = first.replace('        this._dshInstalling = true;', `        // Verify the offline connector before invoking the installer.
+    const legacy = first.replace("        const encoded = process.platform === 'win32' ? DSH_WEB_WINDOWS_SCRIPT_B64 : DSH_WEB_UNIX_SCRIPT_B64;", `        // Verify the offline connector before invoking the installer.
         const connectorTarball = 'removed.tgz';
         if (!connectorTarball) throw new Error('Connector package checksum mismatch');
-        this._dshInstalling = true;`).replace('env: { ...process.env, DSH_VAULT_PATH:', 'env: { ...process.env, DSH_CONNECTOR_TARBALL: connectorTarball, DSH_VAULT_PATH:')
+        const encoded = process.platform === 'win32' ? DSH_WEB_WINDOWS_SCRIPT_B64 : DSH_WEB_UNIX_SCRIPT_B64;`).replace('env: { ...process.env, DSH_VAULT_PATH:', 'env: { ...process.env, DSH_CONNECTOR_TARBALL: connectorTarball, DSH_VAULT_PATH:')
     await fs.writeFile(path.join(dir,'main.js'),legacy)
     run()
     assert.equal(await fs.readFile(path.join(dir,'main.js'),'utf8'),first)

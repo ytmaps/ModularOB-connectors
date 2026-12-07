@@ -21,6 +21,38 @@ function replaceMethod(start, end, replacement) {
   if (a < 0 || b < 0) throw new Error(`Unknown CLI Commander layout: ${start.trim()}`)
   main = main.slice(0, a) + replacement + '\n\n' + main.slice(b)
 }
+// Replace progress modal and install handler with the cancellable transaction workflow.
+const transactionSource = fs.readFileSync(new URL('../lib/install-transaction.cjs', import.meta.url), 'utf8').replace(/^module\.exports = /mu, 'return ')
+const installUISource = fs.readFileSync(new URL('./install-modal.cjs', import.meta.url), 'utf8').replace(/^module\.exports = /mu, 'return ')
+main = main.replace(/\/\/ BEGIN MODULAROB INSTALL FLOW[\s\S]*?\/\/ END MODULAROB INSTALL FLOW\n*/u, '')
+const installAnchor = 'const DSH_WEB_UNIX_SCRIPT_B64 = '
+if (!main.includes(installAnchor)) throw Error('Missing installer anchor')
+main = main.replace(installAnchor, `// BEGIN MODULAROB INSTALL FLOW
+const MODULAROB_INSTALL_TRANSACTION = (() => {
+${transactionSource}
+})();
+const MODULAROB_INSTALL_UI = (() => {
+${installUISource}
+})();
+// END MODULAROB INSTALL FLOW
+
+` + installAnchor)
+const oldModal = main.indexOf('class DSHWebInstallModal extends obsidian.Modal {')
+const modalEnd = main.indexOf('function semverParts(', oldModal)
+if (oldModal >= 0 && modalEnd > oldModal) main = main.slice(0, oldModal) + main.slice(modalEnd)
+main = main.replace(/    _createDshInstallModal\(onCancel\) \{[\s\S]*?\n    \}\n\n/u, '')
+replaceMethod('    async installDshWeb(', '    async onload()', `    _createDshInstallModal(onCancel) {
+        return new (MODULAROB_INSTALL_UI.createModal(obsidian))(this.app, onCancel);
+    }
+
+    async installDshWeb(options = {}) {
+        const encoded = process.platform === 'win32' ? DSH_WEB_WINDOWS_SCRIPT_B64 : DSH_WEB_UNIX_SCRIPT_B64;
+        return MODULAROB_INSTALL_UI.install(this, options, {
+            script: Buffer.from(encoded, 'base64').toString('utf8'),
+            runInstallation: MODULAROB_INSTALL_TRANSACTION.runInstallation,
+            notice: message => new obsidian.Notice(message, 5000),
+        });
+    }`)
 // Generate a self-contained entry point; built-in Node modules remain local.
 const runtimeSource = fs.readFileSync(new URL('../lib/web-runtime.cjs', import.meta.url), 'utf8').replace(/^module\.exports = /mu, 'return ')
 const inlineRuntime = `// BEGIN MODULAROB INLINE WEB RUNTIME\nconst MODULAROB_DSH_WEB_RUNTIME = (() => {\n${runtimeSource}\n})();\n// END MODULAROB INLINE WEB RUNTIME\n`

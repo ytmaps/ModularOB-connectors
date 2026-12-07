@@ -47,11 +47,6 @@ fi
 
 echo "PROGRESS 45 DSH CLI 已就绪"
 export PATH="$HOME/.npm-global/bin:$PATH"
-for rc in "$HOME/.zshrc" "$HOME/.bashrc"; do
-  if [ -f "$rc" ] && ! grep -q 'npm-global/bin' "$rc" 2>/dev/null; then
-    echo 'export PATH="$HOME/.npm-global/bin:$PATH"' >> "$rc"
-  fi
-done
 
 echo "PROGRESS 50 安装 ModularOB Connectors"
 # Resolve official latest once, then install and verify that exact version.
@@ -97,6 +92,7 @@ if [ -z "$URL" ]; then
 : > "$LOG"
 nohup dsh web --host 127.0.0.1 --port 30890 --no-open > "$LOG" 2>&1 &
 WEB_PID=$!
+echo "DSH_INSTALL_PID $WEB_PID"
 
 i=0
 while [ "$i" -lt 60 ]; do

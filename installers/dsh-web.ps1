@@ -90,6 +90,7 @@ $dsh = (Get-Command dsh).Source
 $cmdLine = '/c ""' + $dsh + '" web --host 127.0.0.1 --port 30890 --no-open"'
 $serverProcess = Start-Process -FilePath 'cmd.exe' -ArgumentList $cmdLine `
   -RedirectStandardOutput $log -RedirectStandardError $err -WindowStyle Hidden -PassThru
+Write-Host "DSH_INSTALL_PID $($serverProcess.Id)"
 
 for ($i = 0; $i -lt 60; $i++) {
   if (Test-Path $log) {
