@@ -443,11 +443,13 @@ window.__ModuleLoader__.load({
       'profile.enabledFailed': 'Could not change the connector state.',
       'profile.update': 'Update',
       'profile.updating': 'Updating…',
-      'profile.updateHint': 'Check GitHub and update the connector; personal settings are preserved.',
-      'profile.updateLatest': 'Already up to date ({version}).',
+      'profile.updateHint': 'Check npm official latest and update the connector; personal settings are preserved.',
+      'profile.updateLatest': 'No newer npm latest release is available (installed {version}).',
       'profile.updateUnsupported': 'One-click update is unavailable for this install: {reason}',
-      'profile.updateConfirm': 'Update to {latest}? The latest release tarball (or a pinned GitHub commit) replaces the plugin code; profile.md, state.json, and skills.json are preserved and backed up.',
+      'profile.updateConfirm': 'Update to {latest}? The confirmed version from npm official replaces the plugin code; profile.md, state.json, and skills.json are preserved and backed up.',
       'profile.updateStarted': 'Update to {version} started; the page will refresh when it finishes.',
+      'profile.updateFinished': 'Updated to {version}; reloading the page.',
+      'profile.updateRestartRequired': 'Installed {version}. Restart this DSH app to load it.',
       'profile.updateMayHaveStarted': 'The update may have started; refresh the page shortly.',
       'profile.updateFailed': 'Could not check or apply the update.',
       'profile.activeNote': 'Read the active note',
@@ -565,11 +567,13 @@ window.__ModuleLoader__.load({
       'profile.enabledFailed': '无法切换连接器状态。',
       'profile.update': '更新',
       'profile.updating': '更新中…',
-      'profile.updateHint': '从 GitHub 检查并更新连接器；个人设置会保留。',
-      'profile.updateLatest': '已是最新版本（{version}）。',
+      'profile.updateHint': '从 npm 官方源检查最新版并更新连接器；个人设置会保留。',
+      'profile.updateLatest': '暂无更新的 npm 正式版（当前 {version}）。',
       'profile.updateUnsupported': '当前安装无法一键更新：{reason}',
-      'profile.updateConfirm': '更新到 {latest}？将用最新 release 压缩包（或固定 GitHub 提交）替换插件代码；profile.md、state.json、skills.json 等个人设置会保留并备份。',
+      'profile.updateConfirm': '更新到 {latest}？将从 npm 官方源安装已确认的版本；profile.md、state.json、skills.json 等个人设置会保留并备份。',
       'profile.updateStarted': '已开始更新到 {version}；完成后页面会刷新。',
+      'profile.updateFinished': '已更新到 {version}；即将刷新页面。',
+      'profile.updateRestartRequired': '已安装 {version}，请重启当前 DSH 应用以加载新版。',
       'profile.updateMayHaveStarted': '更新可能已开始；请稍后刷新页面。',
       'profile.updateFailed': '检查或执行更新失败。',
       'profile.activeNote': '读取当前活动笔记',
@@ -1403,16 +1407,17 @@ window.__ModuleLoader__.load({
             if (!window.confirm(t('profile.updateConfirm', { latest: info.latestVersion }))) return null
             applying = true
             setNotice({ kind: 'success', text: t('profile.updateStarted', { version: info.latestVersion }) })
-            return callApi('update.apply')
+            return callApi('update.apply', { version: info.latestVersion })
           })
           .then(result => {
             if (result === null || result === undefined || !alive.current) return
-            setNotice({ kind: 'success', text: t('profile.updateStarted', { version: result.latestVersion ?? '' }) })
-            setTimeout(() => { window.location.reload() }, 2500)
+            const needsRestart = result.result?.result?.application === 'restart-required'
+            setNotice({ kind: 'success', text: t(needsRestart ? 'profile.updateRestartRequired' : 'profile.updateFinished', { version: result.latestVersion ?? '' }) })
+            if (!needsRestart) setTimeout(() => { window.location.reload() }, 2500)
           })
           .catch(error => {
             if (!alive.current) return
-            if (applying) {
+            if (applying && !(error instanceof ApiError && error.code.startsWith('update-'))) {
               setNotice({ kind: 'error', text: t('profile.updateMayHaveStarted') })
               setTimeout(() => { window.location.reload() }, 5000)
               return

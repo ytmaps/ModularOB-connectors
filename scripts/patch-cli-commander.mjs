@@ -1,14 +1,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import crypto from 'node:crypto'
 import os from 'node:os'
 import { Script } from 'node:vm'
 import { patchEmptyState } from './patch-cli-empty-state.mjs'
 import { patchConnectorSettings } from './patch-cli-connector-settings.mjs'
 
-const [pluginDir, tarball] = process.argv.slice(2)
-if (!pluginDir || !tarball) throw new Error('Usage: node scripts/patch-cli-commander.mjs <plugin-directory> <release.tgz>')
-const version = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url))).version
+const [pluginDir] = process.argv.slice(2)
+if (!pluginDir) throw new Error('Usage: node scripts/patch-cli-commander.mjs <plugin-directory>')
 const target = path.join(pluginDir, 'main.js')
 let main = fs.readFileSync(target, 'utf8')
 for (const [platform, file] of [['UNIX', 'dsh-web.sh'], ['WINDOWS', 'dsh-web.ps1']]) {
@@ -61,19 +59,9 @@ if (main.includes('    async releasePort()')) replaceMethod('    async releasePo
 main = main.replace(/            \} else if \(check.id === 'port'\) \{[\s\S]*?(?=            \} else if \(check.id === 'dsh'\))/u, '')
 main = main.replace(/        if \(check.id === 'port' && this.releaseBtn\) \{[\s\S]*?        \}\n/u, '')
 main = main.replace('DSH 桌面端已关闭，3080 端口空闲', '网页端固定使用 30890，支持桌面端同时运行').replace('自动分配网页端口，支持桌面端同时运行', '网页端固定使用 30890，支持桌面端同时运行')
-const payload = fs.readFileSync(tarball)
-const digest = crypto.createHash('sha256').update(payload).digest('hex')
-const envLine = "env: { ...process.env, DSH_VAULT_PATH: vaultPath, DSH_UPDATE: options.updateDsh ? '1' : '0' },"
-const patchedEnv = "env: { ...process.env, DSH_CONNECTOR_TARBALL: connectorTarball, DSH_VAULT_PATH: vaultPath, DSH_UPDATE: options.updateDsh ? '1' : '0' },"
-if (!main.includes(envLine) && !main.includes(patchedEnv)) throw new Error('Unknown installer spawn environment')
-main = main.replace(envLine, patchedEnv)
-const validation = `        // Verify the offline connector before invoking the installer.
-        const connectorTarball = require('path').join(this.app.vault.adapter.basePath, this.manifest.dir, 'modularob-connectors-${version}.tgz');
-        const connectorHash = require('crypto').createHash('sha256').update(require('fs').readFileSync(connectorTarball)).digest('hex');
-        if (connectorHash !== '${digest}') throw new Error('Connector package checksum mismatch');
-`
+// Remove the obsolete generated offline-package gate when regenerating main.js.
 main = main.replace(/        \/\/ Verify the offline connector[\s\S]*?checksum mismatch'\);\n/u, '')
-main = main.replace('        this._dshInstalling = true;', validation + '        this._dshInstalling = true;')
+main = main.replace('DSH_CONNECTOR_TARBALL: connectorTarball, ', '')
 if (main.includes('dsh-web-runtime.cjs')) throw new Error('External runtime reference remains')
 main = patchEmptyState(main)
 main = patchConnectorSettings(main)
@@ -84,7 +72,6 @@ const backup = path.join(backupDir, 'main.js')
 fs.copyFileSync(target, backup)
 const oldRuntime = path.join(pluginDir, 'dsh-web-runtime.cjs')
 if (fs.existsSync(oldRuntime)) fs.copyFileSync(oldRuntime, path.join(backupDir, 'dsh-web-runtime.cjs'))
-fs.copyFileSync(tarball, path.join(pluginDir, `modularob-connectors-${version}.tgz`))
 fs.writeFileSync(target, main)
 fs.rmSync(oldRuntime, { force: true })
-console.log(`Updated ${target}\nBackup: ${backup}\nConnector SHA256: ${digest}`)
+console.log(`Updated ${target}\nBackup: ${backup}\nConnector source: npm official latest`)

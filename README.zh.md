@@ -2,7 +2,9 @@
 
 # DeepSeek Harness 的 ModularOB 连接器
 
-当前版本：**0.6.12**。
+[![npm 版本](https://img.shields.io/npm/v/modularob-connectors)](https://www.npmjs.com/package/modularob-connectors)
+
+当前开发基线：**0.6.12**（npm）。
 
 只做三件事：
 
@@ -14,89 +16,31 @@
 
 ## 安装
 
-先选择与 DSH 界面一致的 profile：桌面版用 `desktop`，`dsh web` 用 `web`。
+需要已安装 DSH 和 pnpm 12.23.0 或更新版本。关闭需要更新的 DSH 应用，选择对应的 profile：
 
-### 安装方式（按网络环境选择）
-
-`github:owner/repo` 这种简写**不带提交号**时，pnpm 需要通过 HTTPS 执行 `git ls-remote` 解析分支引用，
-GitHub 访问受限时会卡约 75 秒再报 `ERR_PNPM_GIT_RESOLVE_FAILED`。请按下面的顺序选择：
-
-**1. npm registry（推荐，可用国内镜像）**
+**桌面版**
 
 ```sh
-dsh plugin --profile desktop add modularob-connectors --registry=https://registry.npmmirror.com/
-dsh plugin --profile web     add modularob-connectors --registry=https://registry.npmmirror.com/
+dsh plugin --profile desktop add modularob-connectors@latest --minimum-release-age-exclude=modularob-connectors --registry=https://registry.npmjs.org/
 ```
 
-镜像未同步时使用 `--registry=https://registry.npmjs.org/` 重试。npm 方式需先完成发布。
-
-本次发布配套的 CLI Commander 安装器优先使用内附且校验 SHA256 的连接器安装包，这一步无需联网；没有内附包时依次尝试 npmmirror 和 npm 官方源。首次安装 DSH CLI / pnpm 仍需联网。安装器源码在 `installers/`，`scripts/patch-cli-commander.mjs` 可同步两个平台的嵌入脚本和安装包。连接器不需要全量批准构建脚本。
-
-**2. 离线 tarball（已安装 DSH 和 pnpm 时无需联网）**
+**Web 版**
 
 ```sh
-dsh plugin --profile web add /绝对路径/modularob-connectors-<版本>.tgz
+dsh plugin --profile web add modularob-connectors@latest --minimum-release-age-exclude=modularob-connectors --registry=https://registry.npmjs.org/
 ```
 
-**3. 源码归档（无 git）**
+同一条命令可用于首次安装和更新，目标始终是 npm 官方源的 `latest` 正式版。发布等待期仅对本连接器排除，因此新版本发布后即可安装。
 
-```sh
-dsh plugin --profile web add https://codeload.github.com/ytmaps/ModularOB-connectors/tar.gz/<40位提交号>
-```
+安装后重新启动对应的 DSH，在 **插件** 页启用 **Obsidian 连接器**。桌面版和 Web 版的安装及设置相互独立。
 
-也可以在 DSH 对话里让代理安装：
-
-> 安装 Obsidian 连接器，来源 `modularob-connectors`。
-
-安装后打开 **插件**，启用 **Obsidian connector**；如果仓库行没有出现，重新加载一次。
-
-### 配合 `dsh web` 使用
-
-`dsh web` 使用独立的 `web` profile。CLI Commander 以 `--host 127.0.0.1 --port 30890 --no-open` 启动，固定使用 30890 端口，与桌面端 3080 分开，插件更新或服务重启后地址保持不变。实际 token URL 保存在 `~/.dsh/obsidian-web/url`，重用前验证认证结果；旧的 3080 地址会被忽略，不再停止其他进程。
-
-[官方 CLI 参数](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/cli-help.md)也支持指定端口，如 `dsh web --port 3081`。手动安装示例：
+手动启动 Web：
 
 ```sh
 dsh web --host 127.0.0.1 --port 30890 --no-open
-
-dsh plugin --profile web add modularob-connectors
-
-dsh web --host 127.0.0.1 --port 30890 --no-open
 ```
 
-Host 与 Obsidian 在同一台电脑上运行，因此仓库发现、`obsidian_file`、Obsidian CLI 和活动笔记与桌面版一致。`dsh web` 只监听 `127.0.0.1`。
-
-连接器的左侧栏入口和设置页属于 Web 客户端。0.6.4 及之后导出了 `./package.json`，Web 的 client-module 图才能解析插件；更早的安装可能只加载 Host 半边，而静默缺少左侧栏/设置页。请使用 0.6.5 或更新版本。
-
-### 从 release 压缩包安装（不需要 Git）
-
-下载最新 release 的 `.tgz`，为对应 profile 安装：
-
-```sh
-dsh plugin --profile <profile> add /绝对路径/modularob-connectors-0.6.12.tgz
-```
-
-`dsh web` 使用：
-
-```sh
-dsh plugin --profile web add /绝对路径/modularob-connectors-0.6.12.tgz
-```
-
-也可以在“插件”页直接选择压缩包。
-
-### 从 GitHub 源码归档安装（不需要 Git）
-
-```sh
-dsh plugin --profile <profile> add https://github.com/ytmaps/ModularOB-connectors/archive/refs/heads/main.tar.gz
-```
-
-`dsh web` 使用：
-
-```sh
-dsh plugin --profile web add https://github.com/ytmaps/ModularOB-connectors/archive/refs/heads/main.tar.gz
-```
-
-源码归档不需要 Git，也不需要 GitHub Release。安装后重启 `dsh web`，让 profile 重新组合。
+CLI Commander 同样从 npm 官方源安装最新版。详细说明见[安装排查](docs/INSTALL.md)和 [CLI Commander 集成](docs/PUBLISHING.md#cli-commander-integration)。
 
 ## 左侧栏入口与总开关
 
@@ -111,15 +55,9 @@ dsh plugin --profile web add https://github.com/ytmaps/ModularOB-connectors/arch
 
 ## 一键更新
 
-设置页工具栏有 **更新** 按钮，不要求当前安装是 Git：
+设置页工具栏的 **更新** 按钮从 npm 官方源检查 `latest`，验证 DSH 兼容性后，为当前 profile 安装已确认的精确版本。当前版本较新时不会降级；如提示需要重启，请重新启动 DSH。
 
-- npm 安装通过配置的 registry 检查和更新，不再访问 GitHub；其他安装读取 GitHub 最新 release，优先使用其中的 `.tgz` 资产。Git、压缩包、registry、本地路径、链接安装都可以用。
-- 如果最新 release 没有压缩包资产，会回退到 GitHub 最新提交的源码归档；pnpm 可以直接处理该归档，**不需要 Git 二进制，也不要求当前是 Git 安装**。
-- 更新可能把安装源切换为 release 压缩包，但不会修改个人设置。
-- 有 release `.tgz` 时优先使用，但不是必需；源码归档始终可用。
-- 个人设置会保留。更新前会把 `profile.md`、`state.json`、`skills.json` 复制到 `$DSH_HOME/obsidian-connector/backups/update-<时间戳>/`，更新只替换插件代码。
-- 在设置页自定义过的 profile 保存为 `profile.md`，不会被新版内置默认值覆盖。
-- 通用更新器从 0.6.2 开始；当前版本是 0.6.12。0.6.1 及更早用户需要先手动更新一次，建议直接用上面的源码归档或压缩包命令；之后即可不依赖 Git 一键更新。
+个人设置会保留。更新前会把 `profile.md`、`state.json`、`skills.json` 和当前 profile 的配色设置备份到 `$DSH_HOME/obsidian-connector/backups/update-<时间戳>/`。自定义的 `profile.md` 不会被新版内置默认值覆盖。
 
 ## 使用
 

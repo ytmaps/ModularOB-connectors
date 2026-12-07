@@ -168,7 +168,7 @@ test('vault API authenticates and dispatches', async () => {
     }
     const updater = {
       check: async () => ({ supported: true, currentVersion: '0.6.0', latestVersion: '0.6.1', updateAvailable: true }),
-      apply: async () => ({ supported: true, currentVersion: '0.6.0', latestVersion: '0.6.1', updateAvailable: true, result: { changed: true } }),
+      apply: async version => { assert.equal(version, '0.6.1'); return ({ supported: true, currentVersion: '0.6.0', latestVersion: '0.6.1', updateAvailable: true, result: { changed: true } }) },
     }
     registerVaultApi(ctx, service, { connection, profile, skills, updater, appearance: createAppearanceStore({ file: path.join(base, 'appearance.json'), profile: 'test' }) })
     assert.equal(route.path, API_PATH)
@@ -240,7 +240,7 @@ test('vault API authenticates and dispatches', async () => {
 
     const update = await call({ method: 'update.check' })
     assert.equal(update.body.value.updateAvailable, true)
-    const applied = await call({ method: 'update.apply' })
+    const applied = await call({ method: 'update.apply', params: { version: '0.6.1' } })
     assert.equal(applied.body.value.result.changed, true)
 
     const preferences = await call({ method: 'settings.get' })

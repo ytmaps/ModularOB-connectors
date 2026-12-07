@@ -16,10 +16,8 @@ Write-Host 'PROGRESS 4 检查 npm / nvm 配置'
 $env:npm_config_fetch_retries = '1'
 $env:npm_config_fetch_timeout = '15000'
 function Invoke-NpmInstall {
-  $registry = if ($env:DSH_NPM_REGISTRY) { $env:DSH_NPM_REGISTRY } else { 'https://registry.npmmirror.com/' }
-  & npm @args "--registry=$registry"
-  if ($LASTEXITCODE -ne 0) { & npm @args '--registry=https://registry.npmjs.org/' }
-  if ($LASTEXITCODE -ne 0) { throw 'npm installation failed on both registries' }
+  & npm @args '--registry=https://registry.npmjs.org/' '--prefer-online'
+  if ($LASTEXITCODE -ne 0) { throw 'npm official installation failed' }
 }
 
 # 2. ensure npm global bin is on PATH
@@ -30,28 +28,33 @@ Write-Host 'PROGRESS 8 安装 DSH CLI / pnpm（首次可能较慢）'
 # 3. install DSH CLI + pnpm if missing
 if ((-not (Get-Command dsh -ErrorAction SilentlyContinue)) -or ($env:DSH_UPDATE -eq '1')) {
   Write-Host 'Installing/updating @deepseek-ai/dsh and pnpm...'
-  Invoke-NpmInstall install -g --no-audit --no-fund --prefer-offline `
+  Invoke-NpmInstall install -g --no-audit --no-fund `
     --allow-scripts=pnpm,@deepseek-ai/dsh-subprocess-local,koffi,node-pty,protobufjs `
     @deepseek-ai/dsh@latest pnpm
 }
-if (-not (Get-Command pnpm -ErrorAction SilentlyContinue)) {
-  Invoke-NpmInstall install -g --no-audit --no-fund --prefer-offline --allow-scripts=pnpm pnpm
+$pnpmReady = $false
+if (Get-Command pnpm -ErrorAction SilentlyContinue) {
+  $pnpmVersion = (& pnpm --version | Out-String).Trim()
+  $pnpmParts = $pnpmVersion -split '\.'
+  $pnpmReady = $pnpmVersion -match '^\d+\.\d+\.\d+$' -and (([int]$pnpmParts[0] -gt 12) -or (([int]$pnpmParts[0] -eq 12) -and ([int]$pnpmParts[1] -ge 23)))
+}
+if (-not $pnpmReady) {
+  Invoke-NpmInstall install -g --no-audit --no-fund --allow-scripts=pnpm pnpm@latest
 }
 Write-Host 'PROGRESS 45 DSH CLI 已就绪'
 
 Write-Host 'PROGRESS 50 安装 ModularOB Connectors'
-# Install the bundled package without a network request, or use npm registries.
+# Resolve official latest once, then install and verify that exact version.
 $webPackage = Join-Path $dshHome 'profiles\web\package.json'
-if ($env:DSH_CONNECTOR_TARBALL -and (Test-Path $env:DSH_CONNECTOR_TARBALL)) {
-  & dsh plugin --profile web add $env:DSH_CONNECTOR_TARBALL --loglevel=error
-} else {
-  $registry = if ($env:DSH_NPM_REGISTRY) { $env:DSH_NPM_REGISTRY } else { 'https://registry.npmmirror.com/' }
-  & dsh plugin --profile web add modularob-connectors@0.6.12 "--registry=$registry" --loglevel=error
-  if ($LASTEXITCODE -ne 0) {
-    & dsh plugin --profile web add modularob-connectors@0.6.12 --registry=https://registry.npmjs.org/ --loglevel=error
-  }
-}
+$versionJson = & npm view modularob-connectors@latest version --json --prefer-online --registry=https://registry.npmjs.org/
+if ($LASTEXITCODE -ne 0) { throw 'Could not read npm official latest' }
+$connectorVersion = ($versionJson | Out-String | ConvertFrom-Json)
+if ($connectorVersion -isnot [string] -or $connectorVersion -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$') { throw 'npm latest must be a stable version' }
+& dsh plugin --profile web add "modularob-connectors@$connectorVersion" --save-exact --registry=https://registry.npmjs.org/ --minimum-release-age-exclude=modularob-connectors
 if ($LASTEXITCODE -ne 0) { throw 'Connector installation failed; existing plugin preserved' }
+$installed = Get-Content -Raw (Join-Path $dshHome 'profiles\web\node_modules\modularob-connectors\package.json') | ConvertFrom-Json
+if ($installed.name -ne 'modularob-connectors' -or $installed.version -ne $connectorVersion) { throw 'Connector installation version mismatch' }
+Write-Host "Installed ModularOB $connectorVersion from npm official"
 if (Select-String -Path $webPackage -Pattern '"@local/dsh-obsidian-connector"' -Quiet -ErrorAction SilentlyContinue) {
   & dsh plugin --profile web remove @local/dsh-obsidian-connector
   if ($LASTEXITCODE -ne 0) { throw 'Could not retire the legacy connector' }

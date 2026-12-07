@@ -23,23 +23,26 @@ echo "PROGRESS 4 检查 npm / nvm 配置"
 # Keep registry and retry settings local to this installer process.
 export PATH="$HOME/.npm-global/bin:$PATH"
 export npm_config_fetch_retries=1 npm_config_fetch_timeout=15000
-npm_with_fallback() {
-  npm "$@" --registry="${DSH_NPM_REGISTRY:-https://registry.npmmirror.com/}" ||
-    npm "$@" --registry=https://registry.npmjs.org/
+npm_official() {
+  npm "$@" --registry=https://registry.npmjs.org/ --prefer-online
 }
 
 echo "PROGRESS 8 安装 DSH CLI / pnpm（首次可能较慢）"
 # 2. install/update DSH CLI + pnpm
 if ! command -v dsh >/dev/null 2>&1 || [ "${DSH_UPDATE:-0}" = "1" ]; then
   echo "Installing/updating @deepseek-ai/dsh and pnpm..."
-  npm_with_fallback install -g --prefix "$HOME/.npm-global" \
-    --no-audit --no-fund --prefer-offline \
+  npm_official install -g --prefix "$HOME/.npm-global" \
+    --no-audit --no-fund \
     --allow-scripts=pnpm,@deepseek-ai/dsh-subprocess-local,koffi,node-pty,protobufjs \
     @deepseek-ai/dsh@latest pnpm
 fi
-if ! command -v pnpm >/dev/null 2>&1; then
-  npm_with_fallback install -g --prefix "$HOME/.npm-global" \
-    --no-audit --no-fund --prefer-offline --allow-scripts=pnpm pnpm
+# This flag is supported starting with pnpm 12.23; keep the global tool current.
+if ! command -v pnpm >/dev/null 2>&1 || ! node -e '
+const v=process.argv[1].split(".").map(Number);
+process.exit(v[0]>12 || v[0]===12 && v[1]>=23 ? 0 : 1);
+' "$(pnpm --version)"; then
+  npm_official install -g --prefix "$HOME/.npm-global" \
+    --no-audit --no-fund --allow-scripts=pnpm pnpm@latest
 fi
 
 echo "PROGRESS 45 DSH CLI 已就绪"
@@ -51,14 +54,21 @@ for rc in "$HOME/.zshrc" "$HOME/.bashrc"; do
 done
 
 echo "PROGRESS 50 安装 ModularOB Connectors"
-# Install from the bundled release when supplied by CLI Commander. Otherwise
-# use npm; never resolve a GitHub repository or run a Git prepare script.
-if [ -n "${DSH_CONNECTOR_TARBALL:-}" ] && [ -f "$DSH_CONNECTOR_TARBALL" ]; then
-  dsh plugin --profile web add "$DSH_CONNECTOR_TARBALL" --loglevel=error
-else
-  dsh plugin --profile web add modularob-connectors@0.6.12 --registry="${DSH_NPM_REGISTRY:-https://registry.npmmirror.com/}" --loglevel=error ||
-    dsh plugin --profile web add modularob-connectors@0.6.12 --registry=https://registry.npmjs.org/ --loglevel=error
-fi
+# Resolve official latest once, then install and verify that exact version.
+CONNECTOR_VERSION=$(npm_official view modularob-connectors@latest version --json | node -e '
+let text=""; process.stdin.on("data",chunk=>text+=chunk); process.stdin.on("end",()=>{
+  const version=JSON.parse(text);
+  if (typeof version!=="string" || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)) throw Error("npm latest must be a stable version");
+  process.stdout.write(version);
+});')
+dsh plugin --profile web add "modularob-connectors@$CONNECTOR_VERSION" --save-exact \
+  --registry=https://registry.npmjs.org/ --minimum-release-age-exclude=modularob-connectors
+node -e '
+const fs=require("node:fs");
+const installed=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));
+if (installed.name!=="modularob-connectors" || installed.version!==process.argv[2]) throw Error("Connector installation version mismatch");
+' "${DSH_HOME:-$HOME/.dsh}/profiles/web/node_modules/modularob-connectors/package.json" "$CONNECTOR_VERSION"
+echo "Installed ModularOB $CONNECTOR_VERSION from npm official"
 # Only retire the legacy name after the replacement installed successfully.
 if grep -q '"@local/dsh-obsidian-connector"' "${DSH_HOME:-$HOME/.dsh}/profiles/web/package.json" 2>/dev/null; then
   dsh plugin --profile web remove @local/dsh-obsidian-connector

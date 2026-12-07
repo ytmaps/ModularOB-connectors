@@ -5,41 +5,57 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 
-for (const mode of ['bundled', 'mirror-fallback', 'failed']) {
-  test(`Unix installer: ${mode}`, async () => {
+for (const mode of ['success', 'query-failed', 'install-failed', 'version-mismatch', 'prerelease', 'old-pnpm']) {
+  test(`Unix npm installer: ${mode}`, async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'modularob-install-'))
     try {
-      const bin = path.join(dir, '.npm-global/bin')
+      const bin = path.join(dir, '.npm-global/bin'), dshHome = path.join(dir, 'custom-dsh')
       await fs.mkdir(bin, { recursive: true })
-      await fs.mkdir(path.join(dir, '.dsh/profiles/web'), { recursive: true })
-      await fs.writeFile(path.join(dir, '.dsh/profiles/web/package.json'), '{"dependencies":{"@local/dsh-obsidian-connector":"old"}}')
+      await fs.mkdir(path.join(dshHome, 'profiles/web'), { recursive: true })
+      await fs.writeFile(path.join(dshHome, 'profiles/web/package.json'), '{"dependencies":{"@local/dsh-obsidian-connector":"old"}}')
       const log = path.join(dir, 'calls')
-      const mock = `#!/bin/sh\nprintf '%s\\n' "$*" >> "$CALLS"\ncase "$*" in\n  *remove*) exit 0;;\nesac\ncase "$MODE:$*" in\n  failed:*) exit 1;;\n  mirror-fallback:*npmmirror*) exit 1;;\nesac\nexit 0\n`
-      for (const command of ['npm', 'pnpm', 'dsh']) {
-        await fs.writeFile(path.join(bin, command), mock, { mode: 0o755 })
+      const mocks = {
+        npm: `#!/bin/sh
+printf 'npm %s\\n' "$*" >> "$CALLS"
+case "$*" in
+  *view*)
+    [ "$MODE" = query-failed ] && exit 1
+    if [ "$MODE" = prerelease ]; then echo '"0.7.3-beta.1"'; else echo '"0.7.3"'; fi;;
+esac
+`,
+        pnpm: `#!/bin/sh
+if [ "$MODE" = old-pnpm ]; then echo 10.0.0; else echo 12.26.0; fi
+`,
+        dsh: `#!/bin/sh
+printf 'dsh %s\\n' "$*" >> "$CALLS"
+case "$*" in
+  *remove*) exit 0;;
+esac
+[ "$MODE" = install-failed ] && exit 1
+version=0.7.3
+[ "$MODE" = version-mismatch ] && version=0.6.9
+mkdir -p "$DSH_HOME/profiles/web/node_modules/modularob-connectors"
+printf '{"name":"modularob-connectors","version":"%s"}' "$version" > "$DSH_HOME/profiles/web/node_modules/modularob-connectors/package.json"
+`,
       }
-      const tarball = path.join(dir, 'connector.tgz')
-      await fs.writeFile(tarball, 'mock')
-      // Stop before server startup: these tests must never kill a real listener.
+      for (const [command, mock] of Object.entries(mocks)) await fs.writeFile(path.join(bin, command), mock, { mode: 0o755 })
       const source = (await fs.readFile(new URL('../installers/dsh-web.sh', import.meta.url), 'utf8')).split('echo "PROGRESS 75')[0]
       const result = spawnSync('/bin/sh', ['-s'], { input: source, encoding: 'utf8', env: {
-        ...process.env, HOME: dir, CALLS: log, MODE: mode, DSH_UPDATE: '0',
-        DSH_CONNECTOR_TARBALL: mode === 'bundled' ? tarball : '',
+        ...process.env, HOME: dir, DSH_HOME: dshHome, CALLS: log, MODE: mode, DSH_UPDATE: '0',
       } })
       const calls = await fs.readFile(log, 'utf8')
-      assert.equal(calls.includes('github:'), false)
-      assert.equal(calls.includes('approve --all'), false)
-      if (mode === 'failed') {
+      assert.doesNotMatch(calls,/github:|npmmirror|prefer-offline|approve --all/)
+      if (mode === 'success' || mode === 'old-pnpm') {
+        assert.equal(result.status, 0, result.stderr)
+        assert.match(calls,/add modularob-connectors@0.7.3 --save-exact --registry=https:\/\/registry.npmjs.org\/ --minimum-release-age-exclude=modularob-connectors/)
+        assert.ok(calls.indexOf('add ') < calls.indexOf('remove '))
+        assert.match(result.stdout,/Installed ModularOB 0.7.3/)
+        if (mode === 'old-pnpm') assert.match(calls,/install -g .*pnpm@latest/)
+      } else {
         assert.notEqual(result.status, 0)
         assert.equal(calls.includes('remove'), false)
         assert.equal(result.stdout.includes('PROGRESS 70'), false)
-      } else {
-        assert.equal(result.status, 0, result.stderr)
-        assert.ok(calls.indexOf('add ') < calls.indexOf('remove '))
-        if (mode === 'bundled') assert.equal(calls.includes('registry='), false)
-        else {
-          assert.ok(calls.indexOf('npmmirror') < calls.indexOf('npmjs.org'))
-        }
+        if (mode === 'query-failed' || mode === 'prerelease') assert.equal(calls.includes('dsh plugin'), false)
       }
     } finally { await fs.rm(dir, { recursive: true, force: true }) }
   })

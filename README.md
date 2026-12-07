@@ -2,7 +2,9 @@ English | [简体中文](README.zh.md)
 
 # ModularOB Connectors for DeepSeek Harness
 
-Current release: **0.6.12**.
+[![npm version](https://img.shields.io/npm/v/modularob-connectors)](https://www.npmjs.com/package/modularob-connectors)
+
+Development baseline: **0.6.12** (npm).
 
 Three things, nothing else:
 
@@ -14,89 +16,31 @@ One small tool, `obsidian_file`, gives the agent vault-relative read/list/search
 
 ## Install
 
-Pick the profile that matches the DSH UI you use. The desktop app uses `desktop`; `dsh web` uses `web`.
+Requires DSH and pnpm 12.23.0 or newer. Close the DSH app you are updating and choose its profile:
 
-### Install method by network
-
-A `github:owner/repo` shorthand **without a commit** makes pnpm resolve the branch using `git ls-remote` over HTTPS, which stalls for about 75 seconds and then fails with
-`ERR_PNPM_GIT_RESOLVE_FAILED` where GitHub is unreachable. Pick a method below.
-
-**1. npm registry (recommended; mirrors work)**
+**Desktop**
 
 ```sh
-dsh plugin --profile desktop add modularob-connectors --registry=https://registry.npmmirror.com/
-dsh plugin --profile web     add modularob-connectors --registry=https://registry.npmmirror.com/
+dsh plugin --profile desktop add modularob-connectors@latest --minimum-release-age-exclude=modularob-connectors --registry=https://registry.npmjs.org/
 ```
 
-If the mirror has not synced yet, retry with `--registry=https://registry.npmjs.org/`. The npm method requires the package to have been published first.
-
-CLI Commander installers shipped with this release use a bundled, checksum-verified connector tarball, so this step needs no network. Without that bundle, the installer tries npmmirror then npm official. DSH CLI / pnpm still require network on first installation. Installer sources are in `installers/`; `scripts/patch-cli-commander.mjs` updates both embedded platform scripts and copies the release tarball. No blanket build approval is needed for this connector.
-
-**2. Offline tarball (requires DSH and pnpm already installed)**
+**Web**
 
 ```sh
-dsh plugin --profile web add /absolute/path/modularob-connectors-<version>.tgz
+dsh plugin --profile web add modularob-connectors@latest --minimum-release-age-exclude=modularob-connectors --registry=https://registry.npmjs.org/
 ```
 
-**3. Source archive (no Git)**
+The same commands install or update to the official npm `latest` release. The release-age exception applies only to this connector, so newly published releases are available immediately.
 
-```sh
-dsh plugin --profile web add https://codeload.github.com/ytmaps/ModularOB-connectors/tar.gz/<40-char-commit>
-```
+Restart the matching DSH app and enable **Obsidian Connector** in **Plugins**. Desktop and Web have separate installations and settings.
 
-You can also ask a DSH conversation to install it:
-
-> Install the Obsidian connector from `modularob-connectors`.
-
-Then open **Plugins**, enable **Obsidian connector**, and reload once if the vault row does not appear.
-
-### Use with `dsh web`
-
-`dsh web` uses a separate `web` profile. CLI Commander starts it with `--host 127.0.0.1 --port 30890 --no-open`: the Obsidian Web address stays fixed on port 30890, so Desktop can stay open on its own port. It records the actual token URL under `~/.dsh/obsidian-web/url` and verifies authentication before reusing it. Legacy port 3080 URLs are ignored; no process is terminated.
-
-[Official CLI flags](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/cli-help.md) also support a chosen port, for example `dsh web --port 3081`. For manual setup:
+To start Web manually:
 
 ```sh
 dsh web --host 127.0.0.1 --port 30890 --no-open
-
-dsh plugin --profile web add modularob-connectors
-
-dsh web --host 127.0.0.1 --port 30890 --no-open
 ```
 
-The host runs on the same machine as Obsidian, so vault discovery, `obsidian_file`, the Obsidian CLI, and the active note work as they do in the desktop app. `dsh web` listens on `127.0.0.1` only.
-
-The connector's sidebar entry and settings page are part of the web client. 0.6.4 and later export `./package.json`, which the DSH web client-module graph needs to resolve the plugin; older installs can load the host half but silently miss the sidebar/settings client half. Use 0.6.5 or later.
-
-### From a release tarball (no Git needed)
-
-Download the `.tgz` from the latest release, then install it for the same profile:
-
-```sh
-dsh plugin --profile <profile> add /absolute/path/to/modularob-connectors-0.6.12.tgz
-```
-
-For `dsh web`:
-
-```sh
-dsh plugin --profile web add /absolute/path/to/modularob-connectors-0.6.12.tgz
-```
-
-You can also choose the tarball in the Plugins page.
-
-### From the GitHub source archive (no Git needed)
-
-```sh
-dsh plugin --profile <profile> add https://github.com/ytmaps/ModularOB-connectors/archive/refs/heads/main.tar.gz
-```
-
-For `dsh web`:
-
-```sh
-dsh plugin --profile web add https://github.com/ytmaps/ModularOB-connectors/archive/refs/heads/main.tar.gz
-```
-
-The archive path works without Git and without a GitHub Release. After installing, restart `dsh web` so the profile is composed again.
+CLI Commander also installs from npm official latest. See [installation troubleshooting](docs/INSTALL.md) and [CLI Commander integration](docs/PUBLISHING.md#cli-commander-integration).
 
 ## Sidebar entry and master switch
 
@@ -111,15 +55,9 @@ This is a functional switch, not an uninstall. To unload the DSH bundle itself, 
 
 ## One-click update
 
-The settings toolbar has an **Update** button. It does not require the current install to be Git:
+The settings toolbar's **Update** button checks npm official `latest`, verifies DSH compatibility, and installs the confirmed exact version for the current profile. It does not downgrade a newer installed version. Restart DSH if prompted.
 
-- npm installs check and update through the configured package registry without GitHub. Other installs read the latest GitHub release and prefer its `.tgz` asset. This works for Git, tarball, registry, local-path, and linked installs.
-- If the latest release has no tarball asset, it falls back to GitHub's source archive at the latest commit. pnpm handles that archive, so **no Git binary or Git install is required**.
-- The update may switch the install source to the release tarball, but it never changes personal settings.
-- A release `.tgz` is preferred when present, but it is optional: the source archive is always available.
-- Personal settings are preserved. The updater copies `profile.md`, `state.json`, and `skills.json` to `$DSH_HOME/obsidian-connector/backups/update-<timestamp>/` first, and only replaces plugin code.
-- A profile customized in the settings page is stored as `profile.md` and is never replaced by the bundled default.
-- The universal updater landed in 0.6.2; the current release is 0.6.12. Users on 0.6.1 or earlier must update once manually, preferably with the archive or tarball command above; after that the button handles future releases without Git.
+Personal settings are preserved. Before updating, `profile.md`, `state.json`, `skills.json`, and this profile's appearance settings are backed up under `$DSH_HOME/obsidian-connector/backups/update-<timestamp>/`. A custom `profile.md` is never replaced by the bundled default.
 
 ## Use
 

@@ -46,14 +46,18 @@ class Plugin {
         const options={ env: { ...process.env, DSH_VAULT_PATH: vaultPath, DSH_UPDATE: options.updateDsh ? '1' : '0' }, };
     }
 }`)
-    await fs.writeFile(path.join(dir,'release.tgz'),'fixture tarball')
     await fs.writeFile(path.join(dir,'dsh-web-runtime.cjs'),'old helper')
-    const run=()=>execFileSync(process.execPath,['scripts/patch-cli-commander.mjs',dir,path.join(dir,'release.tgz')],{encoding:'utf8'})
+    const run=()=>execFileSync(process.execPath,['scripts/patch-cli-commander.mjs',dir],{encoding:'utf8'})
     run()
     const first=await fs.readFile(path.join(dir,'main.js'),'utf8')
     await assert.rejects(fs.stat(path.join(dir,'dsh-web-runtime.cjs')), {code:'ENOENT'})
     assert.equal(first.split('// BEGIN CLI EMPTY DSH BUTTON').length,2)
     assert.doesNotMatch(first,/dsh-web-runtime\.cjs/)
+    assert.doesNotMatch(first,/DSH_CONNECTOR_TARBALL|connectorTarball|checksum mismatch/)
+    const match=first.match(/const DSH_WEB_UNIX_SCRIPT_B64 = '([^']+)'/)
+    const installer=Buffer.from(match[1],'base64').toString()
+    assert.match(installer,/modularob-connectors@latest/)
+    assert.doesNotMatch(installer,/npmmirror|DSH_CONNECTOR_TARBALL/)
     assert.doesNotMatch(first,/require\([^\n]*workspace-background/)
     assert.equal(first.split('// BEGIN MODULAROB BACKGROUND LIFECYCLE').length,2)
     assert.equal(first.split('// BEGIN MODULAROB OBSIDIAN DRAG').length,2)
@@ -66,6 +70,12 @@ class Plugin {
     assert.equal(runtime.parseUrl('http://127.0.0.1:12345/?token=valid').port,'12345')
     assert.equal(runtime.parseUrl('http://127.0.0.1:3080/?token=legacy'),null)
     assert.equal((await runtime.checkPort()).ok,true)
+    // Previously generated offline gates must not survive regenerating the installer.
+    const legacy = first.replace('        this._dshInstalling = true;', `        // Verify the offline connector before invoking the installer.
+        const connectorTarball = 'removed.tgz';
+        if (!connectorTarball) throw new Error('Connector package checksum mismatch');
+        this._dshInstalling = true;`).replace('env: { ...process.env, DSH_VAULT_PATH:', 'env: { ...process.env, DSH_CONNECTOR_TARBALL: connectorTarball, DSH_VAULT_PATH:')
+    await fs.writeFile(path.join(dir,'main.js'),legacy)
     run()
     assert.equal(await fs.readFile(path.join(dir,'main.js'),'utf8'),first)
   } finally {await fs.rm(dir,{recursive:true,force:true})}

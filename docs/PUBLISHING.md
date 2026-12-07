@@ -1,6 +1,8 @@
 # Packaging and distribution
 
-`modularob-connectors` is a public ESM DSH bundle with vendored YAML, no runtime dependencies and no install/prepare scripts. Keep its name consistent in package.json, cordis.patch.yml, the client module factory and plugin row key.
+Current development baseline: **0.6.12**, restored from the official npm package. The npm-only installation/update changes are development work until a future npm publication.
+
+GitHub hosts source code and Git tags. npm official is the only connector distribution and update channel; GitHub Release assets and source archives are not installation inputs.
 
 ## Validate and publish
 
@@ -8,49 +10,39 @@ Run from the repository root:
 
 ```sh
 npm test
-npm pack --cache /tmp/modularob-npm-cache --pack-destination /tmp
-npm publish /tmp/modularob-connectors-0.6.12.tgz --access public --registry=https://registry.npmjs.org/
+npm run pack:check
+node scripts/build-release.mjs /tmp/modularob-release
 ```
 
-Publishing requires an npm account authorized for this package (`npm login --registry=https://registry.npmjs.org/`). Never publish to a mirror. Confirm the official registry serves the intended version before announcing npm installation; mirrors may sync later.
+Set the intended version in `package.json` before building. Inspect the generated tarball and publish that exact artifact to `https://registry.npmjs.org/` with `npm publish <generated-tarball> --access public --tag latest --registry=https://registry.npmjs.org/`. Publishing requires an npm account authorized for this package. Prereleases must use a separate tag, such as `dev`, never `latest`.
 
-Commit the tested files, then create the tag on that exact commit. Verify both the tag manifest and packed manifest have the same name/version before pushing:
+After publishing, verify:
 
 ```sh
-git show HEAD:package.json
-git tag -a v0.6.12 -m 'Release 0.6.12'
-git show v0.6.12:package.json
-git push origin main refs/tags/v0.6.12
-gh release create v0.6.12 /tmp/modularob-connectors-0.6.12.tgz --verify-tag --title v0.6.12 --notes-file /tmp/modularob-release-notes.md
+npm view modularob-connectors@latest name version dist.integrity --json --prefer-online --registry=https://registry.npmjs.org/
 ```
 
-Historical tags v0.6.5 and v0.6.6 were one commit behind their corresponding package versions. `sh fix-tags.sh --check` checks the known local manifests and remote commit targets; `--apply` repairs only those two tags using leases against their observed remote objects, then re-reads the remote. It never deletes releases. Historical assets should be verified separately.
+The published manifest, packed manifest and release Git tag must have the same version. Commit the tested files and tag that exact commit. GitHub Releases and uploaded connector tarballs are optional and are not required for installation.
+
+Keep skills/LICENSE and the MIT license. The npm package must contain vendored YAML, client.js, styles.css, index.js, lib, skills and references, locale, icon, cordis.patch.yml and profile/VAULT.md. Review the bundled default profile before release.
 
 ## CLI Commander integration
 
 Maintain installer source here instead of editing Base64 by hand:
 
 ```sh
-node scripts/patch-cli-commander.mjs /path/to/vault/.obsidian/plugins/cli-commander /tmp/modularob-connectors-0.6.12.tgz
+node scripts/patch-cli-commander.mjs /path/to/vault/.obsidian/plugins/cli-commander
 ```
 
-This backs up main.js, embeds both platform scripts, copies the tarball and embeds its SHA256 validation. Ship main.js and the tarball together. It does not alter data.json. Reload CLI Commander after applying.
+The patcher backs up main.js, embeds both platform installers and the Web runtime, and preserves data.json. Reload CLI Commander after applying. The generated patch ZIP contains patch sources, not a connector tarball.
 
-The scripts install the bundled connector with no network. Without the tarball environment variable they try the exact npm version on npmmirror, then npm official. Registry settings and retry timeouts are process-local. They install the replacement before removing the legacy package; failed installation stops before starting DSH Web. No blanket `pnpm approve --all` is needed.
+Both installers query npm official latest with fresh metadata, install the resolved exact version with `--save-exact`, and verify the installed package name/version before starting Web. They exclude only this connector from pnpm's release-age policy, and ensure pnpm 12.23.0 or newer. Network access to npm official is required. They do not use GitHub, mirrors, or bundled connector packages.
 
 ## Verify a clean installation
 
-```sh
-dsh plugin --profile web add modularob-connectors@0.6.12 --registry=https://registry.npmmirror.com/
-# If the mirror is stale:
-dsh plugin --profile web add modularob-connectors@0.6.12 --registry=https://registry.npmjs.org/
-# Offline connector install, with DSH and pnpm already available:
-dsh plugin --profile web add /absolute/path/modularob-connectors-0.6.12.tgz
-```
+Follow the version-free commands in [README](../README.md#install), using the matching Web or Desktop profile. For isolated validation, set HOME/DSH_HOME to a temporary directory rather than modifying a real profile. Restart DSH and confirm the connector row and vault picker load.
 
-Restart DSH Web, confirm the connector row and vault picker load. For isolated validation, set HOME/DSH_HOME to a temporary directory rather than modifying a real profile.
-
-Keep skills/LICENSE and the MIT license. The package must contain the vendored YAML distribution, client.js, styles.css, index.js, lib, skills and references, locale, icon, cordis.patch.yml and profile/VAULT.md. Review the bundled default profile before release.
+The update button reads npm official latest, checks compatibility through the host, and hands the confirmed exact version to the host updater. The host validates expected name/version and owns rollback; the connector checks the host outcome and installed version. A changed latest requires confirmation again. A failed metadata request must never be reported as already current.
 
 ## Desktop / Obsidian coexistence
 
@@ -59,9 +51,3 @@ The connector uses the current DSH origin for its API and client module; the Obs
 The patcher also embeds `lib/workspace-background.cjs` in main.js and registers its lifecycle. Include this source in patch ZIP distributions. On Obsidian's trusted local DSH Web views, it enables workspace-background transparency only when the connector reports its current palette is at defaults; unloading or navigation restores the original WebView style.
 
 The fixed-port installer reuses an authenticated saved 30890 service. A foreign listener is never terminated and does not trigger a random-port fallback. DSH retains browser-session credentials in the Web profile; its launch token may rotate on restart. Already authenticated pages use the clean `http://127.0.0.1:30890/` address. CLI Commander reveals a matching loaded WebView instead of opening a duplicate, and renews an error page with the current launch URL.
-
-The full CLI patch now includes the native empty-tab “打开 Deepseek Harness” action and its existing ribbon icon. Patch ZIPs must contain scripts/patch-cli-empty-state.mjs and scripts/cli-empty-state.cjs alongside the full patcher. Neither file is required as an external runtime in the Obsidian plugin directory.
-
-The full patch also includes scripts/patch-cli-connector-settings.mjs. It adds the default-on modularobConnectorEnabled preference to CLI Commander data.json through its existing settings store. The shared entry controller updates the ribbon and all native empty-tab actions after settings load/save. Include this patcher in the ZIP; no extra runtime file is loaded by Obsidian.
-
-The Obsidian drag bridge is embedded from lib/obsidian-drag.cjs. It prepares WebView hit testing before the native drag starts, captures the parent renderer drop across the full trusted view, and uses DSH’s native overlay and atomic file-reference insertion. Do not replace this with synthetic guest drop events alone.

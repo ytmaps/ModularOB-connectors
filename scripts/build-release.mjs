@@ -15,8 +15,7 @@ try {
     fs.mkdirSync(path.dirname(path.join(stage, file)), { recursive: true })
     fs.copyFileSync(path.join(root, file), path.join(stage, file))
   }
-  fs.copyFileSync(path.join(out, packed.filename), path.join(stage, packed.filename))
-  fs.writeFileSync(path.join(stage, 'README.txt'), `CLI Commander coexistence patch / ModularOB ${pkg.version}\n\nRun from this extracted directory:\nnode scripts/patch-cli-commander.mjs "/path/to/vault/.obsidian/plugins/cli-commander" "./${packed.filename}"\n\nReload CLI Commander in Obsidian. main.js is backed up; data.json is preserved.\nWeb uses fixed localhost port 30890 and leaves Desktop running.\nThe connector installs offline; first-time DSH CLI/pnpm setup still requires npm access.\n`)
+  fs.writeFileSync(path.join(stage, 'README.txt'), `CLI Commander coexistence patch / ModularOB ${pkg.version}\n\nRun from this extracted directory:\nnode scripts/patch-cli-commander.mjs "/path/to/vault/.obsidian/plugins/cli-commander"\n\nReload CLI Commander in Obsidian. main.js is backed up; data.json is preserved.\nWeb uses fixed localhost port 30890 and leaves Desktop running.\nThe connector installs from npm official latest; npm network access is required.\n`)
   const zip = `cli-commander-installer-patch-${pkg.version}.zip`
   execFileSync('python3', ['-c', 'import pathlib,sys,zipfile; root=pathlib.Path(sys.argv[1]); z=zipfile.ZipFile(sys.argv[2],"w",zipfile.ZIP_DEFLATED); [z.write(p,str(p.relative_to(root))) for p in sorted(root.rglob("*")) if p.is_file()]; z.close()', stage, path.join(out, zip)])
   fs.writeFileSync(path.join(out, 'SHA256SUMS'), [packed.filename, zip].map(file => `${crypto.createHash('sha256').update(fs.readFileSync(path.join(out, file))).digest('hex')}  ${file}\n`).join(''))
