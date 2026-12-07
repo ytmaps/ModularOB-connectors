@@ -48,7 +48,7 @@ class Plugin {
     async openDshWeb() {}
     openDshWebPreflight() {}
 
-}`)
+}`.replace(/\n/g,'\r\n'))
     await fs.writeFile(path.join(dir,'dsh-web-runtime.cjs'),'old helper')
     const run=()=>execFileSync(process.execPath,['scripts/patch-cli-commander.mjs',dir],{encoding:'utf8'})
     run()

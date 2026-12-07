@@ -101,6 +101,13 @@ test('a prerequisite failure never stops the service or invokes installation',as
  await ui.install(plugin,{},flow({preflight:async()=>{throw Error('CLI disabled')},beforeInstall:()=>assert.fail('must preserve service'),runInstallation:()=>assert.fail('must not install')}))
  assert.equal(result.ok,false);assert.equal(result.message,'CLI disabled')
 })
+test('a navigation failure preserves the validated installation and never says the page opened',async()=>{
+ let result
+ const plugin={app:{vault:{adapter:{basePath:'/tmp'}}},settings:{},register(){},saveSettings:async()=>{},_createDshInstallModal(){return {open(){},finish(ok,message){result={ok,message}}}}}
+ await ui.install(plugin,{},flow({runInstallation:async()=>({value:{url:'http://127.0.0.1:30890/?token=fixture'}}),onReady:async()=>{throw Error('CLI navigation failed')}}))
+ assert.equal(result.ok,false);assert.match(result.message,/服务已就绪.*未能/)
+ assert.equal(plugin.settings.dshWebInstalled,true)
+})
 test('readiness rejection rolls back files before committing and retains a redacted diagnostic log',async()=>{
  const root=await fs.mkdtemp(path.join(os.tmpdir(),'readiness-rollback-'))
  try{
@@ -118,4 +125,18 @@ for(const receipt of ['',`console.log('DSH_INSTALL_RESULT '+JSON.stringify({runI
  try{
   await assert.rejects(transaction.runInstallation({script:'',cwd:root,env:{...process.env,DSH_HOME:path.join(root,'state')},targets:[],command:process.execPath,args:['-e',receipt],validate:()=>assert.fail('invalid receipt must fail before postconditions') }),/未返回本次执行/)
  }finally{await fs.rm(root,{recursive:true,force:true})}
+})
+test('a background descendant holding output handles does not keep setup pending',async()=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'setup-output-drain-'))
+ let pid
+ try{
+  const code=`const c=require('node:child_process').spawn(process.execPath,['-e','setTimeout(()=>{},10000)'],{detached:true,stdio:['ignore','inherit','inherit']});require('node:fs').writeFileSync(process.env.PID_FILE,String(c.pid));c.unref();`
+  const started=Date.now()
+  await transaction.runInstallation({script:'',cwd:root,env:{...process.env,PID_FILE:path.join(root,'pid'),DSH_HOME:path.join(root,'state')},targets:[],command:process.execPath,args:['-e',code]})
+  pid=Number(await fs.readFile(path.join(root,'pid'),'utf8'))
+  assert.ok(Date.now()-started<4500,'setup waited on the background process output handles')
+ }finally{
+  try{pid ||= Number(await fs.readFile(path.join(root,'pid'),'utf8'));if(pid>1)process.kill(pid)}catch{}
+  await fs.rm(root,{recursive:true,force:true})
+ }
 })

@@ -14,7 +14,7 @@ import transaction from '../lib/install-transaction.cjs'
 import baseRuntime from '../lib/web-runtime.cjs'
 import service from '../lib/web-service.cjs'
 
-for(const mode of ['success','noop','bad-auth','syntax-error'])test(`Windows production installation chain: ${mode}`,{skip:process.platform!=='win32',timeout:90000},async()=>{
+for(const mode of ['success','noop','bad-auth','syntax-error'])test(`Windows production installation chain: ${mode}`,{skip:process.platform!=='win32',timeout:60000},async context=>{
  const root=await fs.mkdtemp(path.join(os.tmpdir(),'完整安装 with spaces-'))
  let runtime
  try {
@@ -63,7 +63,7 @@ else if(tool==='obsidian') {
   const webview={getURL:()=> 'http://127.0.0.1:30890/',executeJavaScript:async()=>true,loadURL:async()=>{}}
   let result;const progress=[]
   const plugin={settings:{},register(){},saveSettings:async()=>{},app:{vault:{getName:()=> '测试 vault',adapter:{basePath:root}},workspace:{getLeavesOfType:()=>syncFs.existsSync(viewer)?[{view:{webview}}]:[],revealLeaf:async()=>{}}},
-   _createDshInstallModal(){return {open(){},setCheck(){},setDiagnostic(){},setProgress(percent,text){progress.push({percent,text})},finish(ok,message){result={ok,message}}}}}
+   _createDshInstallModal(cancel){context.signal.addEventListener('abort',cancel,{once:true});return {open(){},setCheck(row){if(row.status!=='checking')console.log('[Windows '+mode+'] '+row.id+': '+row.status)},setDiagnostic(){},setProgress(percent,text){progress.push({percent,text});console.log('[Windows '+mode+'] '+percent+' '+text)},finish(ok,message){result={ok,message};console.log('[Windows '+mode+'] result: '+ok+' '+message)}}}}
   const readMetadata=async name=>({name,version:name==='@deepseek-ai/dsh'?'0.2.2-rc.5':name==='pnpm'?'12.26.0':'0.6.14',engines:{node:'>=24.9.0'},dsh:{bundle:true}})
   let script=await fs.readFile(new URL('../installers/dsh-web.ps1',import.meta.url),'utf8')
   if(mode==='noop')script='Write-Host "PROGRESS 100 pretend complete"\n'
@@ -89,6 +89,7 @@ else if(tool==='obsidian') {
    assert.equal((await fs.readdir(path.join(dshHome,'logs/web-install'))).length,1)
   }
  }finally{
+  try{const logDir=path.join(root,'dsh/logs/web-install');for(const file of await fs.readdir(logDir))console.log((await fs.readFile(path.join(logDir,file),'utf8')).slice(-2500))}catch{}
   // Only the PID saved by this isolated fixture can be cleaned up here.
   try{const pid=syncFs.readFileSync(path.join(runtime.stateDir(),'pid'),'utf8').trim();if(/^\d+$/.test(pid))execFileSync('taskkill',['/PID',pid,'/T','/F'],{stdio:'ignore'})}catch{}
   await fs.rm(root,{recursive:true,force:true,maxRetries:10,retryDelay:100})
