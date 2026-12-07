@@ -70,6 +70,8 @@ class Plugin {
     assert.match(first,/modularobConnectorEnabled: true/)
     assert.match(first,/name:'安装\/打开DSH Web'/)
     assert.equal(first.split('// BEGIN MODULAROB WEB SERVICE').length,2)
+    assert.equal(first.split('// BEGIN MODULAROB PNPM POLICY').length,2)
+    assert.match(first,/this.ensureDshPnpmPolicy\(\);/)
     assert.match(first,/id:'restart-dsh-web',name:'重启DSH Web'/)
     assert.match(first,/id:'repair-dsh-web',name:'修复DSH Web'/)
     assert.match(first,/beforeInstall: signal => MODULAROB_WEB_SERVICE.stop/)

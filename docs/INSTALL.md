@@ -3,13 +3,21 @@
 Use the npm commands in [English README](../README.md#install) or [中文 README](../README.zh.md#安装) for both first installation and updates.
 
 - **Requirements / 环境**: install DSH and pnpm 12.23.0 or newer. If `--minimum-release-age-exclude` is unknown, update pnpm with `npm install -g pnpm@latest --registry=https://registry.npmjs.org/`, then retry.
-- **Old version / 旧版本**: pnpm's default release-age policy can select an older release even for `@latest`. Keep the connector-specific exception in the README command. No global release-age setting needs to change.
+- **Old version / 旧版本**: pnpm's default release-age policy can select an older release even for `@latest`. Keep the connector-specific exception in the README command. The CLI flag applies only to that command; CLI Commander and the connector save a persistent exception in the current profile's `pnpm-workspace.yaml`. No global release-age setting needs to change.
 - **Registry / 安装源**: use `https://registry.npmjs.org/`. If it is unreachable, resolve the network problem and retry; an old mirror response is not proof that you have the latest version.
 - **Profile / 配置隔离**: `web` and `desktop` install independently. Update the profile used by the UI you are viewing, and restart that DSH app.
 - **Version check / 版本检查**: `npm view modularob-connectors@latest version --prefer-online --registry=https://registry.npmjs.org/` reads the official latest release. Check the current profile's plugin list for the installed version.
 - **Update button / 更新按钮**: an incompatible, deprecated or unreachable latest release is reported as an error. A newer installed version is preserved. Local development links do not use the npm update button.
 
 CLI Commander starts Web on `127.0.0.1:30890`, independent of Desktop. See [integration details](PUBLISHING.md#cli-commander-integration).
+
+## Later plugin installations / 后续安装其他插件
+
+pnpm verifies existing lockfile dependencies when adding another plugin. A recently published `modularob-connectors` installed with a temporary CLI exception can therefore block an unrelated plugin's installation. The shared policy editor merges the package-name exception `modularob-connectors` into `minimumReleaseAgeExclude` in the current profile, preserving comments, other exceptions, permissions and release-age rules. It reports malformed configuration instead of replacing it. Local development links and archive installs are left alone.
+
+Web installers save this policy after verifying the connector and before any further pnpm command. CLI Commander repairs it on load and when opening an existing installation, including an already installed 0.6.13. The connector saves it on activation in both Web and Desktop, and its updater saves it before invoking a package update. For a manual npm installation, start the matching DSH profile and enable the connector before installing another plugin. Merely passing the README's CLI exception does not persist it; older published connector packages need the updated CLI Commander or the manual remedy below.
+
+For an older installation, keep existing YAML settings and add `modularob-connectors` to the current profile's `minimumReleaseAgeExclude` list. This avoids repeating CLI exceptions for unrelated package operations. It does not exempt the newly added plugin or its dependencies, which may independently need to satisfy pnpm's release-age policy. Do not delete the lockfile to work around an age-policy error.
 
 ## Web recovery / Web 服务恢复
 

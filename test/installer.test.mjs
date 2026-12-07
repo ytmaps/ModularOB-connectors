@@ -4,6 +4,8 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import YAML from '../lib/vendor/yaml/dist/index.js'
 
 for (const mode of ['success', 'query-failed', 'install-failed', 'version-mismatch', 'prerelease', 'old-pnpm', 'broken-cli']) {
   test(`Unix npm installer: ${mode}`, async () => {
@@ -13,6 +15,10 @@ for (const mode of ['success', 'query-failed', 'install-failed', 'version-mismat
       await fs.mkdir(bin, { recursive: true })
       await fs.mkdir(path.join(dshHome, 'profiles/web'), { recursive: true })
       await fs.writeFile(path.join(dshHome, 'profiles/web/package.json'), '{"dependencies":{"@local/dsh-obsidian-connector":"old"}}')
+      const vendor=path.join(dshHome,'profiles/web/node_modules/modularob-connectors/lib/vendor/yaml')
+      await fs.cp(fileURLToPath(new URL('../lib/vendor/yaml',import.meta.url)),vendor,{recursive:true})
+      const policyFile=path.join(dshHome,'profiles/web/pnpm-workspace.yaml')
+      await fs.writeFile(policyFile,'minimumReleaseAge: 1440\nminimumReleaseAgeExclude:\n  - another-trusted-plugin@1.0.0\n')
       const log = path.join(dir, 'calls')
       const mocks = {
         npm: `#!/bin/sh
@@ -37,6 +43,7 @@ version=0.7.3
 [ "$MODE" = version-mismatch ] && version=0.6.9
 mkdir -p "$DSH_HOME/profiles/web/node_modules/modularob-connectors"
 printf '{"name":"modularob-connectors","version":"%s"}' "$version" > "$DSH_HOME/profiles/web/node_modules/modularob-connectors/package.json"
+printf '{"dependencies":{"modularob-connectors":"%s","@local/dsh-obsidian-connector":"old"}}' "$version" > "$DSH_HOME/profiles/web/package.json"
 `,
       }
       for (const [command, mock] of Object.entries(mocks)) await fs.writeFile(path.join(bin, command), mock, { mode: 0o755 })
@@ -51,6 +58,7 @@ printf '{"name":"modularob-connectors","version":"%s"}' "$version" > "$DSH_HOME/
         assert.match(calls,/add modularob-connectors@0.7.3 --save-exact --registry=https:\/\/registry.npmjs.org\/ --minimum-release-age-exclude=modularob-connectors/)
         assert.ok(calls.indexOf('add ') < calls.indexOf('remove '))
         assert.match(result.stdout,/Installed ModularOB 0.7.3/)
+        assert.deepEqual(YAML.parse(await fs.readFile(policyFile,'utf8')).minimumReleaseAgeExclude,['another-trusted-plugin@1.0.0','modularob-connectors'])
         if (mode === 'old-pnpm') assert.match(calls,/install -g .*pnpm@latest/)
         if (mode === 'broken-cli') assert.match(calls,/@deepseek-ai\/dsh@latest/)
       } else {
@@ -58,6 +66,7 @@ printf '{"name":"modularob-connectors","version":"%s"}' "$version" > "$DSH_HOME/
         assert.equal(calls.includes('remove'), false)
         assert.equal(result.stdout.includes('PROGRESS 70'), false)
         if (mode === 'query-failed' || mode === 'prerelease') assert.equal(calls.includes('dsh plugin'), false)
+        assert.deepEqual(YAML.parse(await fs.readFile(policyFile,'utf8')).minimumReleaseAgeExclude,['another-trusted-plugin@1.0.0'])
       }
     } finally { await fs.rm(dir, { recursive: true, force: true }) }
   })

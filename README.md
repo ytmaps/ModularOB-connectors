@@ -30,7 +30,7 @@ dsh plugin --profile desktop add modularob-connectors@latest --minimum-release-a
 dsh plugin --profile web add modularob-connectors@latest --minimum-release-age-exclude=modularob-connectors --registry=https://registry.npmjs.org/
 ```
 
-The same commands install or update to the official npm `latest` release. The release-age exception applies only to this connector, so newly published releases are available immediately.
+The same commands install or update to the official npm `latest` release. The release-age exception applies only to this connector, so newly published releases are available immediately. CLI Commander saves this exception in the Web profile; the connector also saves it in its current profile when loaded, so later plugin installations do not get blocked by the connector's recent release.
 
 Restart the matching DSH app and enable **Obsidian Connector** in **Plugins**. Desktop and Web have separate installations and settings.
 

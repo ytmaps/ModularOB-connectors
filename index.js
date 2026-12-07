@@ -13,6 +13,7 @@ import { createObsidianService } from './lib/obsidian.js'
 import { createProfileStore } from './lib/profile.js'
 import { createSkillManager } from './lib/skills.js'
 import { createUpdater } from './lib/update.js'
+import pnpmPolicy from './lib/pnpm-policy.cjs'
 import { registerStylesheet } from './lib/styles.js'
 import { registerObsidianFileTool } from './lib/tool.js'
 
@@ -33,6 +34,10 @@ export function apply(ctx, config) {
   })
   const profile = createProfileStore()
   const profileContext = ctx.get('profileContext')
+  if (profileContext?.dir) {
+    try { pnpmPolicy.ensureProfilePolicy(profileContext.dir) }
+    catch (error) { ctx.logger?.warn?.(`modularob-connectors: could not save pnpm release-age exemption: ${error.message}`) }
+  }
   // Never share appearance implicitly between Desktop and Web profiles.
   const appearance = profileContext?.dir ? createAppearanceStore({
     file: path.join(profileContext.dir, 'modularob-connectors', 'appearance.json'),
@@ -49,6 +54,7 @@ export function apply(ctx, config) {
   const updater = createUpdater({
     getPluginManager: () => ctx.get('pluginManager'),
     stateDir: path.dirname(obsidian.stateFile),
+    profileDir: profileContext?.dir,
     logger: ctx.logger,
     extraStateFiles: appearance ? { 'appearance.json': appearance.file } : {},
   })

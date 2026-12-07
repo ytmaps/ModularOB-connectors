@@ -38,6 +38,10 @@ The patcher backs up main.js, embeds both platform installers and the Web runtim
 
 Both installers query npm official latest with fresh metadata, install the resolved exact version with `--save-exact`, and verify the installed package name/version before starting Web. They exclude only this connector from pnpm's release-age policy, and ensure pnpm 12.23.0 or newer. Network access to npm official is required. They do not use GitHub, mirrors, or bundled connector packages.
 
+The CLI exclusion is temporary. `lib/pnpm-policy.cjs` merges a persistent connector-only exception into the current profile's `pnpm-workspace.yaml`, preserving its YAML document and other policy entries. The Web installers run the same editor after verification and before further package operations; CLI Commander repairs existing Web profiles on load/open. The connector also applies it on activation and before its own updater calls the host, scoped by `profileContext.dir`. No global pnpm policy is relaxed. After editing the shared helper, run `node scripts/sync-pnpm-policy.mjs` to refresh both embedded installer copies; tests reject stale copies. Existing installation rollback snapshots include the workspace policy file.
+
+CI runs a real-pnpm regression against a temporary loopback registry: a fresh connector initially blocks adding an unrelated fixture plugin; persisting the exception allows it without CLI flags, while a different fresh fixture package remains blocked. It never installs a user's requested real plugin.
+
 ## Verify a clean installation
 
 Follow the version-free commands in [README](../README.md#install), using the matching Web or Desktop profile. For isolated validation, set HOME/DSH_HOME to a temporary directory rather than modifying a real profile. Restart DSH and confirm the connector row and vault picker load.

@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 export function patchWebService(main) {
+  main=main.replace(/\/\/ BEGIN MODULAROB PNPM POLICY[\s\S]*?\/\/ END MODULAROB PNPM POLICY\n*/u,'')
   main=main.replace(/\/\/ BEGIN MODULAROB WEB SERVICE[\s\S]*?\/\/ END MODULAROB WEB SERVICE\n*/u,'')
   main=main.replace(/        \/\/ BEGIN MODULAROB SERVICE ENTRANCES[\s\S]*?        \/\/ END MODULAROB SERVICE ENTRANCES\n/u,'')
   main=main.replace(/        \/\/ BEGIN MODULAROB SERVICE SETTINGS[\s\S]*?        \/\/ END MODULAROB SERVICE SETTINGS\n/u,'')
@@ -8,9 +9,12 @@ export function patchWebService(main) {
   const anchor='const DSH_WEB_UNIX_SCRIPT_B64 = '
   if(!main.includes(anchor))throw Error('Missing Web installer anchor')
   main=main.replace(anchor,`// BEGIN MODULAROB WEB SERVICE\nconst MODULAROB_WEB_SERVICE = (() => {\n${source}\n})();\n// END MODULAROB WEB SERVICE\n\n`+anchor)
+  const policySource=fs.readFileSync(new URL('../lib/pnpm-policy.cjs',import.meta.url),'utf8').replace(/^module\.exports = /mu,'return ')
+  main=main.replace(anchor,`// BEGIN MODULAROB PNPM POLICY\nconst MODULAROB_PNPM_POLICY = (() => {\n${policySource}\n})();\n// END MODULAROB PNPM POLICY\n\n`+anchor)
   const ribbon="        dshRibbon.addClass('dsh-web-ribbon-icon');\n"
   if(!main.includes(ribbon))throw Error('Missing DSH ribbon anchor')
   main=main.replace(ribbon,ribbon+`        // BEGIN MODULAROB SERVICE ENTRANCES
+        this.ensureDshPnpmPolicy();
         this.addCommand({id:'restart-dsh-web',name:'重启DSH Web',callback:()=>this.restartDshWeb()});
         this.addCommand({id:'repair-dsh-web',name:'修复DSH Web',callback:()=>this.repairDshWeb()});
         this.registerDomEvent(dshRibbon,'contextmenu',event=>{
@@ -33,6 +37,19 @@ export function patchWebService(main) {
   const method='    async openDshWeb() {'
   if(!main.includes(method))throw Error('Missing DSH open method')
   main=main.replace(method,`    // BEGIN MODULAROB SERVICE METHODS
+    ensureDshPnpmPolicy() {
+        const path=require('node:path');
+        const profile=path.join(path.dirname(MODULAROB_DSH_WEB_RUNTIME.stateDir()),'profiles','web');
+        try {
+            return MODULAROB_PNPM_POLICY.ensureProfilePolicy(profile,{yamlFile:path.join(profile,'node_modules','modularob-connectors','lib','vendor','yaml','dist','index.js')});
+        } catch(error) {
+            console.error('[DSH Web] pnpm policy:',error);
+            if(!this._modularobPolicyWarningShown) {
+                this._modularobPolicyWarningShown=true;
+                new obsidian.Notice('无法保存连接器的发布时间例外，安装其他插件前请检查 pnpm-workspace.yaml：'+error.message,10000);
+            }
+        }
+    }
     restartDshWeb() {
         return MODULAROB_WEB_SERVICE.operate(this,MODULAROB_DSH_WEB_RUNTIME,'restart',message=>new obsidian.Notice(message,8000));
     }

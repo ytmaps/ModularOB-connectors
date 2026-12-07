@@ -4,12 +4,18 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { createUpdater, compareVersions, PACKAGE_NAME, NPM_REGISTRY } from '../lib/update.js'
+import YAML from '../lib/vendor/yaml/dist/index.js'
 
 async function setup() {
   const stateDir = await fs.mkdtemp(path.join(os.tmpdir(), 'modularob-update-'))
   await fs.writeFile(path.join(stateDir, 'profile.md'), '# Personal profile\n')
   await fs.writeFile(path.join(stateDir, 'state.json'), '{"selected":{}}\n')
   await fs.writeFile(path.join(stateDir, 'skills.json'), '{"disabled":[]}\n')
+  const profileDir=path.join(stateDir,'web')
+  await fs.mkdir(path.join(profileDir,'node_modules',PACKAGE_NAME),{recursive:true})
+  await fs.writeFile(path.join(profileDir,'package.json'),JSON.stringify({dependencies:{[PACKAGE_NAME]:'0.6.9'}}))
+  await fs.writeFile(path.join(profileDir,'node_modules',PACKAGE_NAME,'package.json'),JSON.stringify({name:PACKAGE_NAME,version:'0.6.9'}))
+  await fs.writeFile(path.join(profileDir,'pnpm-workspace.yaml'),'minimumReleaseAge: 1440\nminimumReleaseAgeExclude: [other-package@1.0.0]\n')
   const bundle = { name: PACKAGE_NAME, installed: true, update: 'registry', version: '0.6.9' }
   const manifest = { name: PACKAGE_NAME, version: '0.6.12', dsh: { bundle: { patch: './cordis.patch.yml' } } }
   const target = { version: '0.6.12', bundle: true }
@@ -23,6 +29,7 @@ async function setup() {
       return { status: 'listed', registry: NPM_REGISTRY, versions: [{ version: '0.9.0', bundle: true }, target] }
     },
     async updateBundle(name, version, options) {
+      assert.ok(YAML.parse(await fs.readFile(path.join(profileDir,'pnpm-workspace.yaml'),'utf8')).minimumReleaseAgeExclude.includes(PACKAGE_NAME))
       calls.push({ name, version, options })
       bundle.version = version
       return { from: '0.6.9', to: version, step: 'install', result: { application: 'applied', version } }
@@ -33,8 +40,8 @@ async function setup() {
     assert.equal(url, `${NPM_REGISTRY}${PACKAGE_NAME}/latest`)
     return { ok: true, json: async () => manifest }
   }
-  const updater = createUpdater({ getPluginManager: () => manager, stateDir, fetchImpl })
-  return { stateDir, bundle, manifest, target, calls, requests, manager, fetchImpl, updater,
+  const updater = createUpdater({ getPluginManager: () => manager, stateDir, profileDir, fetchImpl })
+  return { stateDir, profileDir, bundle, manifest, target, calls, requests, manager, fetchImpl, updater,
     cleanup: () => fs.rm(stateDir, { recursive: true, force: true }) }
 }
 
@@ -151,7 +158,7 @@ test('restart-required outcome verifies the installed package', () => fixture(as
 test('backs up the appearance file for the current profile', () => fixture(async c => {
   const file=path.join(c.stateDir,'appearance.json')
   await fs.writeFile(file,'{"custom":"preserved"}\n')
-  const updater=createUpdater({getPluginManager:()=>c.manager,stateDir:c.stateDir,fetchImpl:c.fetchImpl,extraStateFiles:{'appearance.json':file}})
+  const updater=createUpdater({getPluginManager:()=>c.manager,stateDir:c.stateDir,profileDir:c.profileDir,fetchImpl:c.fetchImpl,extraStateFiles:{'appearance.json':file}})
   const result=await updater.apply('0.6.12')
   assert.equal(await fs.readFile(path.join(result.backupDir,'appearance.json'),'utf8'),'{"custom":"preserved"}\n')
 }))
@@ -159,5 +166,11 @@ test('backs up the appearance file for the current profile', () => fixture(async
 test('backup failure stops before installing', () => fixture(async c => {
   const updater=createUpdater({getPluginManager:()=>c.manager,stateDir:path.join(c.stateDir,'profile.md'),fetchImpl:c.fetchImpl})
   await assert.rejects(updater.apply('0.6.12'),/back up/)
+  assert.equal(c.calls.length,0)
+}))
+
+test('an invalid profile policy stops before invoking the host updater',()=>fixture(async c=>{
+  await fs.writeFile(path.join(c.profileDir,'pnpm-workspace.yaml'),'minimumReleaseAgeExclude: invalid\n')
+  await assert.rejects(c.updater.apply('0.6.12'),/must be a list/)
   assert.equal(c.calls.length,0)
 }))

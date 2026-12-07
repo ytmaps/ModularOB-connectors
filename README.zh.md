@@ -30,7 +30,7 @@ dsh plugin --profile desktop add modularob-connectors@latest --minimum-release-a
 dsh plugin --profile web add modularob-connectors@latest --minimum-release-age-exclude=modularob-connectors --registry=https://registry.npmjs.org/
 ```
 
-同一条命令可用于首次安装和更新，目标始终是 npm 官方源的 `latest` 正式版。发布等待期仅对本连接器排除，因此新版本发布后即可安装。
+同一条命令可用于首次安装和更新，目标始终是 npm 官方源的 `latest` 正式版。发布等待期仅对本连接器排除。CLI Commander 会将该例外保存到 Web profile；连接器加载时也会保存当前 profile 的例外，避免后续安装其他插件时被连接器的新版本拦截。
 
 安装后重新启动对应的 DSH，在 **插件** 页启用 **Obsidian 连接器**。桌面版和 Web 版的安装及设置相互独立。
 
