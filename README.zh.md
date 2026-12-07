@@ -40,7 +40,7 @@ dsh plugin --profile web add modularob-connectors@latest --minimum-release-age-e
 dsh web --host 127.0.0.1 --port 30890 --no-open
 ```
 
-CLI Commander 同样从 npm 官方源安装最新版。详细说明见[安装排查](docs/INSTALL.md)和 [CLI Commander 集成](docs/PUBLISHING.md#cli-commander-integration)。
+CLI Commander 同样从 npm 官方源安装最新版。插件更新或启停异常时，在 Obsidian 命令面板执行 **CLI Commander: 重启DSH Web**；CLI 被卸载或安装损坏时执行 **CLI Commander: 修复DSH Web**。也可右键 DSH 图标操作。详细说明见[安装排查](docs/INSTALL.md#web-recovery--web-服务恢复)和 [CLI Commander 集成](docs/PUBLISHING.md#cli-commander-integration)。
 
 ## 左侧栏入口与总开关
 

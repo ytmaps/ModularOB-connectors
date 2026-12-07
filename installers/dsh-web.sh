@@ -116,6 +116,7 @@ printf '%s\n' "$URL" > "$STATE_DIR/url"
 echo "URL: $URL"
 echo "PROGRESS 90 已获取 token URL"
 
+if [ "${DSH_NO_OPEN:-0}" != "1" ]; then
 echo "PROGRESS 95 打开 Obsidian Web Viewer"
 # 5. open token URL in Obsidian Web Viewer through Obsidian CLI
 OBS=""
@@ -141,5 +142,6 @@ if [ "$opened" -eq 0 ]; then
   fi
 fi
 
+fi
 echo "PROGRESS 100 完成"
 echo "Done."

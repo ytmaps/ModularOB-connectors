@@ -124,3 +124,18 @@ test('live service opens without a version probe or reinstallation', async () =>
   })
   assert.equal(checks.length,1);assert.deepEqual(calls,['open'])
 })
+
+test('missing CLI uses lifecycle repair even while a stale server is live', async () => {
+  let repaired=false
+  const plugin={settings:{},saveSettings:async()=>{},isDshWebRunning:()=>assert.fail('disk state wins'),
+    repairDshWeb:async()=>{assert.equal(plugin._modularobDshOpening,false);repaired=true},installDshWeb:()=>assert.fail('must stop the old server before installing')}
+  await runtime.openWeb(plugin,()=>{},async()=>({cli:{installed:false},connector:{installed:true}}))
+  assert.equal(repaired,true)
+})
+
+test('a stopped service starts its installed CLI without another package installation', async () => {
+  let started=false
+  const plugin={settings:{},readDshWebUrl:()=>'',restartDshWeb:async()=>{assert.equal(plugin._modularobDshOpening,false);started=true},installDshWeb:()=>assert.fail('must not reinstall')}
+  await runtime.openWeb(plugin,()=>{},async()=>({cli:{installed:true,verified:true},connector:{installed:true}}))
+  assert.equal(started,true)
+})

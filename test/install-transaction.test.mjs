@@ -59,3 +59,29 @@ test('plugin remains busy until cancellation cleanup settles', async () => {
   assert.equal(plugin._dshInstalling,false);assert.equal(plugin._dshCleaning,false);assert.equal(modal.result.ok,false)
   assert.match(modal.result.text,/已清理/)
 })
+
+test('installation stops the old service before package mutation and reloads after commit', async () => {
+  const calls=[]
+  const plugin={app:{vault:{adapter:{basePath:'/tmp'}}},settings:{},register(){},readDshWebUrl:()=> 'url',saveSettings:async()=>calls.push('save'),
+    _createDshInstallModal(){return {open(){},finish(ok){assert.equal(ok,true);calls.push('finish')}}}}
+  await ui.install(plugin,{}, {script:'',notice(){},beforeInstall:async signal=>{assert.equal(signal.aborted,false);calls.push('stop')},
+    runInstallation:async({env})=>{assert.equal(env.DSH_NO_OPEN,'1');calls.push('install')},onReady:async()=>calls.push('reload')})
+  assert.deepEqual(calls,['stop','install','reload','save','finish'])
+})
+
+test('cancelling during ownership verification prevents the package transaction', async () => {
+  let modal,release
+  const gate=new Promise(resolve=>{release=resolve})
+  const plugin={app:{vault:{adapter:{basePath:'/tmp'}}},settings:{},register(){},
+    _createDshInstallModal(cancel){return modal={open(){},cancel,finish(ok){assert.equal(ok,false)}}}}
+  const run=ui.install(plugin,{}, {script:'',notice(){},beforeInstall:async()=>gate,runInstallation:()=>assert.fail('must not change packages')})
+  modal.cancel();assert.equal(plugin._dshCleaning,true)
+  release();await run
+  assert.equal(plugin._dshInstalling,false);assert.equal(plugin._dshCleaning,false)
+})
+
+test('failed service ownership verification prevents package mutation', async () => {
+  const plugin={app:{vault:{adapter:{basePath:'/tmp'}}},settings:{},register(){},_createDshInstallModal(){return {open(){},finish(ok,message){assert.equal(ok,false);assert.match(message,/unverified/)}}}}
+  await ui.install(plugin,{}, {script:'',notice(){},beforeInstall:async()=>{throw Error('unverified service')},runInstallation:()=>assert.fail('must not change packages')})
+  assert.equal(plugin._dshInstalling,false)
+})

@@ -69,6 +69,11 @@ class Plugin {
     assert.equal(first.split('// BEGIN MODULAROB CONNECTOR SETTING').length,2)
     assert.match(first,/modularobConnectorEnabled: true/)
     assert.match(first,/name:'安装\/打开DSH Web'/)
+    assert.equal(first.split('// BEGIN MODULAROB WEB SERVICE').length,2)
+    assert.match(first,/id:'restart-dsh-web',name:'重启DSH Web'/)
+    assert.match(first,/id:'repair-dsh-web',name:'修复DSH Web'/)
+    assert.match(first,/beforeInstall: signal => MODULAROB_WEB_SERVICE.stop/)
+    assert.match(first,/forceReload:this._modularobForceViewerReload === true/)
     assert.match(first,/return MODULAROB_DSH_WEB_RUNTIME\.openWeb\(this/)
     const source=first.split('// BEGIN MODULAROB INLINE WEB RUNTIME')[1].split('// END MODULAROB INLINE WEB RUNTIME')[0]
     const runtime=vm.runInNewContext(source+'\nMODULAROB_DSH_WEB_RUNTIME',{require:createRequire(import.meta.url),process,URL})

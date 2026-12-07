@@ -40,7 +40,7 @@ To start Web manually:
 dsh web --host 127.0.0.1 --port 30890 --no-open
 ```
 
-CLI Commander also installs from npm official latest. See [installation troubleshooting](docs/INSTALL.md) and [CLI Commander integration](docs/PUBLISHING.md#cli-commander-integration).
+CLI Commander also installs from npm official latest. For plugin update or toggle errors, run **CLI Commander: 重启DSH Web** in Obsidian; for a missing CLI or damaged installation, run **CLI Commander: 修复DSH Web**. Both actions are also on the DSH icon's right-click menu. See [installation troubleshooting](docs/INSTALL.md#web-recovery--web-服务恢复) and [CLI Commander integration](docs/PUBLISHING.md#cli-commander-integration).
 
 ## Sidebar entry and master switch
 

@@ -44,6 +44,8 @@ test('fixed-port viewer reuse preserves a loaded page and renews an error page',
   assert.equal(runtime.PORT,30890)
   assert.equal(await runtime.reuseViewer(app,target),true)
   assert.equal(loads.length,0);assert.equal(reveals,1)
+  assert.equal(await runtime.reuseViewer(app,target,{forceReload:true}),true)
+  assert.deepEqual(loads,[target]);loads=[]
   ready=false;assert.equal(await runtime.reuseViewer(app,target),true)
   assert.deepEqual(loads,[target])
   webview.getURL=()=> 'http://127.0.0.1:3080/'

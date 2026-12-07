@@ -87,10 +87,13 @@ async function install(plugin, options, context) {
   const modal = plugin._createDshInstallModal(() => { plugin._dshCleaning = true; controller.abort(); context.notice('已取消安装，正在后台清理。'); }); modal.open();
   plugin.register?.(() => controller.abort());
   try {
+    if (context.beforeInstall) await context.beforeInstall(controller.signal);
+    if (controller.signal.aborted) { const error=new Error('安装已取消。'); error.name='AbortError'; throw error; }
     await context.runInstallation({ script: context.script, cwd: plugin.app.vault.adapter.basePath,
-      env: { ...process.env, DSH_UPDATE: options.updateDsh ? '1' : '0', DSH_VAULT_PATH: plugin.app.vault.adapter.basePath }, signal: controller.signal,
+      env: { ...process.env, DSH_UPDATE: options.updateDsh ? '1' : '0', DSH_NO_OPEN: '1', DSH_VAULT_PATH: plugin.app.vault.adapter.basePath }, signal: controller.signal,
       onOutput: line => { const progress = line.match(/^PROGRESS\s+(\d+)\s+(.*)/); if (progress) modal.setProgress(Number(progress[1]), progress[2]); },
     });
+    await context.onReady?.();
     const url = plugin.readDshWebUrl();
     if (url) { plugin.settings.dshWebInstalled = true; plugin.settings.dshWebUrl = url; await plugin.saveSettings(); }
     modal.finish(true, '安装完成，DSH Web 已就绪。');

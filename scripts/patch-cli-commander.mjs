@@ -4,6 +4,7 @@ import os from 'node:os'
 import { Script } from 'node:vm'
 import { patchEmptyState } from './patch-cli-empty-state.mjs'
 import { patchConnectorSettings } from './patch-cli-connector-settings.mjs'
+import { patchWebService } from './patch-cli-web-service.mjs'
 
 const [pluginDir] = process.argv.slice(2)
 if (!pluginDir) throw new Error('Usage: node scripts/patch-cli-commander.mjs <plugin-directory>')
@@ -51,6 +52,14 @@ replaceMethod('    async installDshWeb(', '    async onload()', `    _createDshI
             script: Buffer.from(encoded, 'base64').toString('utf8'),
             runInstallation: MODULAROB_INSTALL_TRANSACTION.runInstallation,
             notice: message => new obsidian.Notice(message, 5000),
+            beforeInstall: signal => MODULAROB_WEB_SERVICE.stop(MODULAROB_DSH_WEB_RUNTIME, {signal}),
+            onReady: async () => {
+                await MODULAROB_WEB_SERVICE.record(MODULAROB_DSH_WEB_RUNTIME);
+                this._modularobServiceHintShown=false;
+                this._modularobForceViewerReload=true;
+                try { await this.openInDshWebViewer(this.readDshWebUrl()); }
+                finally { this._modularobForceViewerReload=false; }
+            },
         });
     }`)
 // Generate a self-contained entry point; built-in Node modules remain local.
@@ -83,7 +92,7 @@ replaceMethod('    async isDshWebRunning()', '    async openInDshWebViewer(', ` 
 main = main.replace(/        \/\/ BEGIN MODULAROB VIEWER REUSE[\s\S]*?        \/\/ END MODULAROB VIEWER REUSE\n/u, '')
 const viewerAnchor = '    async openInDshWebViewer(url) {\n'
 if (!main.includes(viewerAnchor)) throw new Error('Missing CLI Commander viewer hook')
-main = main.replace(viewerAnchor, viewerAnchor + `        // BEGIN MODULAROB VIEWER REUSE\n        if (await ${runtime}.reuseViewer(this.app, url)) return;\n        // END MODULAROB VIEWER REUSE\n`)
+main = main.replace(viewerAnchor, viewerAnchor + `        // BEGIN MODULAROB VIEWER REUSE\n        if (await ${runtime}.reuseViewer(this.app, url, {forceReload:this._modularobForceViewerReload === true})) return;\n        // END MODULAROB VIEWER REUSE\n`)
 replaceMethod('    async openDshWeb()', '    openDshWebPreflight()', `    async openDshWeb() {
         return ${runtime}.openWeb(this, message => new obsidian.Notice(message, 5000));
     }`)
@@ -102,6 +111,7 @@ main = main.replace('DSH_CONNECTOR_TARBALL: connectorTarball, ', '')
 if (main.includes('dsh-web-runtime.cjs')) throw new Error('External runtime reference remains')
 main = patchEmptyState(main)
 main = patchConnectorSettings(main)
+main = patchWebService(main)
 // Check syntax before writing and keep rollback files outside the plugin.
 new Script(main, { filename: target })
 const backupDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-commander-inline-backup-'))

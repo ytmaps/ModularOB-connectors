@@ -114,6 +114,7 @@ Set-Content -Path (Join-Path $stateDir 'url') -Value $url
 Write-Host "URL: $url"
 Write-Host 'PROGRESS 90 已获取 token URL'
 
+if ($env:DSH_NO_OPEN -ne '1') {
 Write-Host 'PROGRESS 95 打开 Obsidian Web Viewer'
 # 6. open in Obsidian Web Viewer
 $obs = Get-Command obsidian -ErrorAction SilentlyContinue
@@ -126,5 +127,6 @@ if (-not $opened) {
   Start-Process $url
 }
 
+}
 Write-Host 'PROGRESS 100 完成'
 Write-Host 'Done.'
