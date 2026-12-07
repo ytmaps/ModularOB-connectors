@@ -11,6 +11,16 @@ Use the npm commands in [English README](../README.md#install) or [中文 README
 
 CLI Commander starts Web on `127.0.0.1:30890`, independent of Desktop. See [integration details](PUBLISHING.md#cli-commander-integration).
 
+## First installation checks / 首次安装检测
+
+First installation and repair use the same mandatory checks before stopping an existing service or changing installation files. The dialog checks an external system Node.js (at least 24.9.0 and satisfying the target npm manifests), npm, the Obsidian **installer** version (at least 1.12.7), a real CLI connection to the current vault, npm official metadata and port 30890. The app version never substitutes for an unknown installer version. Enable and register Obsidian CLI in Settings → General. After fixing a prerequisite, select **重新检测**; every check runs again.
+
+A healthy existing service still opens directly. A first installation is labelled installation, while an incomplete previous installation is labelled repair; neither path emits duplicate repair notices. The dialog shows its installer revision. Updating the connector's npm package alone does not update the embedded CLI Commander installer; apply the current CLI Commander patch and reload the Obsidian plugin.
+
+Windows executes a UTF-8 BOM `.ps1` file with `-NoProfile -NonInteractive -ExecutionPolicy Bypass -File`, not interactive standard-input parsing. Installation requires a fresh execution receipt, the expected installed package versions, a runnable DSH CLI and an authenticated service on 30890. Missing or failed verification rolls back installation-owned files even if the script exits zero. Service readiness and opening the Obsidian page are separate results; a page-opening failure does not trigger a browser fallback or pretend the page opened.
+
+Installation diagnostics remain under `$DSH_HOME/logs/web-install` (default `~/.dsh/logs/web-install`), separate from the server's `web.log`. The error dialog offers **复制诊断** and the log path. Launch tokens are redacted. Cancelling still closes the dialog immediately while process cleanup and rollback finish in the background.
+
 ## Later plugin installations / 后续安装其他插件
 
 pnpm verifies existing lockfile dependencies when adding another plugin. A recently published `modularob-connectors` installed with a temporary CLI exception can therefore block an unrelated plugin's installation. The shared policy editor merges the package-name exception `modularob-connectors` into `minimumReleaseAgeExclude` in the current profile, preserving comments, other exceptions, permissions and release-age rules. It reports malformed configuration instead of replacing it. Local development links and archive installs are left alone.

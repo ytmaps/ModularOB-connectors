@@ -24,18 +24,24 @@ for (const mode of ['success', 'query-failed', 'install-failed', 'version-mismat
         npm: `#!/bin/sh
 printf 'npm %s\\n' "$*" >> "$CALLS"
 case "$*" in
+  *install*) touch "$TOOLS_READY";;
   *view*)
     [ "$MODE" = query-failed ] && exit 1
+    case "$*" in
+      *engines.node*) echo '">=24.9.0"'; exit 0;;
+      *pnpm@latest*) echo '"12.26.0"'; exit 0;;
+      *@deepseek-ai/dsh*) echo '"0.2.2-rc.5"'; exit 0;;
+    esac
     if [ "$MODE" = prerelease ]; then echo '"0.7.3-beta.1"'; else echo '"0.7.3"'; fi;;
 esac
 `,
         pnpm: `#!/bin/sh
-if [ "$MODE" = old-pnpm ]; then echo 10.0.0; else echo 12.26.0; fi
+if [ "$MODE" = old-pnpm ] && [ ! -e "$TOOLS_READY" ]; then echo 10.0.0; else echo 12.26.0; fi
 `,
         dsh: `#!/bin/sh
 printf 'dsh %s\\n' "$*" >> "$CALLS"
 case "$*" in
-  --version) [ "$MODE" = broken-cli ] && exit 1; exit 0;;
+  --version) if [ "$MODE" = broken-cli ] && [ ! -e "$TOOLS_READY" ]; then exit 1; fi; echo 0.2.2-rc.5; exit 0;;
   *remove*) exit 0;;
 esac
 [ "$MODE" = install-failed ] && exit 1
@@ -49,7 +55,7 @@ printf '{"dependencies":{"modularob-connectors":"%s","@local/dsh-obsidian-connec
       for (const [command, mock] of Object.entries(mocks)) await fs.writeFile(path.join(bin, command), mock, { mode: 0o755 })
       const source = (await fs.readFile(new URL('../installers/dsh-web.sh', import.meta.url), 'utf8')).split('echo "PROGRESS 75')[0]
       const result = spawnSync('/bin/sh', ['-s'], { input: source, encoding: 'utf8', env: {
-        ...process.env, HOME: dir, DSH_HOME: dshHome, CALLS: log, MODE: mode, DSH_UPDATE: '0',
+        ...process.env, HOME: dir, DSH_HOME: dshHome, CALLS: log, MODE: mode, DSH_UPDATE: '0',TOOLS_READY:path.join(dir,'tools-ready'),
       } })
       const calls = await fs.readFile(log, 'utf8')
       assert.doesNotMatch(calls,/github:|npmmirror|prefer-offline|approve --all/)
@@ -59,8 +65,8 @@ printf '{"dependencies":{"modularob-connectors":"%s","@local/dsh-obsidian-connec
         assert.ok(calls.indexOf('add ') < calls.indexOf('remove '))
         assert.match(result.stdout,/Installed ModularOB 0.7.3/)
         assert.deepEqual(YAML.parse(await fs.readFile(policyFile,'utf8')).minimumReleaseAgeExclude,['another-trusted-plugin@1.0.0','modularob-connectors'])
-        if (mode === 'old-pnpm') assert.match(calls,/install -g .*pnpm@latest/)
-        if (mode === 'broken-cli') assert.match(calls,/@deepseek-ai\/dsh@latest/)
+        if (mode === 'old-pnpm') assert.match(calls,/install -g .*pnpm@12.26.0/)
+        if (mode === 'broken-cli') assert.match(calls,/@deepseek-ai\/dsh@0.2.2-rc.5/)
       } else {
         assert.notEqual(result.status, 0)
         assert.equal(calls.includes('remove'), false)

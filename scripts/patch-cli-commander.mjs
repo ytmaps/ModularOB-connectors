@@ -25,6 +25,7 @@ function replaceMethod(start, end, replacement) {
 // Replace progress modal and install handler with the cancellable transaction workflow.
 const transactionSource = fs.readFileSync(new URL('../lib/install-transaction.cjs', import.meta.url), 'utf8').replace(/^module\.exports = /mu, 'return ')
 const installUISource = fs.readFileSync(new URL('./install-modal.cjs', import.meta.url), 'utf8').replace(/^module\.exports = /mu, 'return ')
+const preflightSource = fs.readFileSync(new URL('../lib/install-preflight.cjs',import.meta.url),'utf8').replace(/^module\.exports = /mu,'return ')
 main = main.replace(/\/\/ BEGIN MODULAROB INSTALL FLOW[\s\S]*?\/\/ END MODULAROB INSTALL FLOW\n*/u, '')
 const installAnchor = 'const DSH_WEB_UNIX_SCRIPT_B64 = '
 if (!main.includes(installAnchor)) throw Error('Missing installer anchor')
@@ -35,15 +36,18 @@ ${transactionSource}
 const MODULAROB_INSTALL_UI = (() => {
 ${installUISource}
 })();
+const MODULAROB_INSTALL_PREFLIGHT = (() => {
+${preflightSource}
+})();
 // END MODULAROB INSTALL FLOW
 
 ` + installAnchor)
 const oldModal = main.indexOf('class DSHWebInstallModal extends obsidian.Modal {')
 const modalEnd = main.indexOf('function semverParts(', oldModal)
 if (oldModal >= 0 && modalEnd > oldModal) main = main.slice(0, oldModal) + main.slice(modalEnd)
-main = main.replace(/    _createDshInstallModal\(onCancel\) \{[\s\S]*?\n    \}\n\n/u, '')
-replaceMethod('    async installDshWeb(', '    async onload()', `    _createDshInstallModal(onCancel) {
-        return new (MODULAROB_INSTALL_UI.createModal(obsidian))(this.app, onCancel);
+main = main.replace(/    _createDshInstallModal\(onCancel(?:, options)?\) \{[\s\S]*?\n    \}\n\n/u, '')
+replaceMethod('    async installDshWeb(', '    async onload()', `    _createDshInstallModal(onCancel, options) {
+        return new (MODULAROB_INSTALL_UI.createModal(obsidian))(this.app, onCancel, options);
     }
 
     async installDshWeb(options = {}) {
@@ -52,12 +56,15 @@ replaceMethod('    async installDshWeb(', '    async onload()', `    _createDshI
             script: Buffer.from(encoded, 'base64').toString('utf8'),
             runInstallation: MODULAROB_INSTALL_TRANSACTION.runInstallation,
             notice: message => new obsidian.Notice(message, 5000),
+            revision: MODULAROB_INSTALL_PREFLIGHT.INSTALLER_REVISION,
+            preflight: options => MODULAROB_INSTALL_PREFLIGHT.preflight(this,MODULAROB_DSH_WEB_RUNTIME,options),
+            validate: (plan,info) => MODULAROB_INSTALL_PREFLIGHT.verify(MODULAROB_DSH_WEB_RUNTIME,plan,{...info,identify:MODULAROB_WEB_SERVICE.identify}),
             beforeInstall: signal => MODULAROB_WEB_SERVICE.stop(MODULAROB_DSH_WEB_RUNTIME, {signal}),
-            onReady: async () => {
+            onReady: async (result,plan) => {
                 await MODULAROB_WEB_SERVICE.record(MODULAROB_DSH_WEB_RUNTIME);
                 this._modularobServiceHintShown=false;
                 this._modularobForceViewerReload=true;
-                try { await this.openInDshWebViewer(this.readDshWebUrl()); }
+                try { return await MODULAROB_INSTALL_PREFLIGHT.openViewer(this,MODULAROB_DSH_WEB_RUNTIME,{plan}); }
                 finally { this._modularobForceViewerReload=false; }
             },
         });
@@ -93,12 +100,24 @@ main = main.replace(/        \/\/ BEGIN MODULAROB VIEWER REUSE[\s\S]*?        \/
 const viewerAnchor = '    async openInDshWebViewer(url) {\n'
 if (!main.includes(viewerAnchor)) throw new Error('Missing CLI Commander viewer hook')
 main = main.replace(viewerAnchor, viewerAnchor + `        // BEGIN MODULAROB VIEWER REUSE\n        if (await ${runtime}.reuseViewer(this.app, url, {forceReload:this._modularobForceViewerReload === true})) return;\n        // END MODULAROB VIEWER REUSE\n`)
+// Replace the browser fallback with an observed Obsidian WebView result.
+const viewerStart=main.indexOf(viewerAnchor)
+const viewerEnds=['    // BEGIN MODULAROB SERVICE METHODS','    async openDshWeb()'].map(marker=>main.indexOf(marker,viewerStart+viewerAnchor.length)).filter(index=>index>=0)
+if(viewerStart<0||!viewerEnds.length)throw Error('Missing viewer boundaries')
+main=main.slice(0,viewerStart)+`    async openInDshWebViewer(url) {
+        return MODULAROB_INSTALL_PREFLIGHT.openViewer(this,${runtime});
+    }
+
+`+main.slice(Math.min(...viewerEnds))
 replaceMethod('    async openDshWeb()', '    openDshWebPreflight()', `    async openDshWeb() {
         return ${runtime}.openWeb(this, message => new obsidian.Notice(message, 5000));
     }`)
+main=main.replace(/class DSHWebPreflightModal extends obsidian\.Modal \{[\s\S]*?(?=class CLICommanderPlugin extends)/u,'')
+main=main.replace(/    openDshWebPreflight\(\) \{(?:\}[ \t]*|[^\n]*\n[\s\S]*?\n    \})/u,'    openDshWebPreflight() {\n        return this.installDshWeb();\n    }')
+main=main.replace(/    async updateDshCli\(\) \{[\s\S]*?\n    \}/u,'    async updateDshCli() {\n        return this.installDshWeb({updateDsh:true,repair:true});\n    }')
 // Keep the command ID stable so existing hotkeys still work.
 main = main.replaceAll('一键安装 DSH Web', '安装/打开DSH Web').replaceAll('一键安装DSH Web', '安装/打开DSH Web').replaceAll('键安装/打开DSH Web', '安装/打开DSH Web')
-replaceMethod('    async checkPort()', '    async checkNode()', `    async checkPort() {
+if(main.includes('    async checkPort()')) replaceMethod('    async checkPort()', '    async checkNode()', `    async checkPort() {
         return ${runtime}.checkPort();
     }`)
 if (main.includes('    async releasePort()')) replaceMethod('    async releasePort()', '    async checkObsidian()', '')

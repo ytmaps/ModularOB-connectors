@@ -15,7 +15,7 @@ const styles = `
 .dsh-web-install-modal .install-step.is-done .install-step-marker{color:var(--text-on-accent);background:var(--install-accent);border-color:var(--install-accent)}
 .dsh-web-install-modal .install-step-label{margin-top:11px;font-size:11px;line-height:1.4;color:var(--text-muted);white-space:nowrap}
 .dsh-web-install-modal .install-step.is-active .install-step-label{color:var(--text-normal);font-weight:600}
-.dsh-web-install-modal .dsh-web-install-stage{display:block;margin:0;padding:14px 16px;border:1px solid var(--background-modifier-border);border-radius:10px;font-size:13px;line-height:1.6;background:var(--background-secondary);color:var(--text-normal)}
+.dsh-web-install-modal .dsh-web-install-stage{display:block;margin:0;padding:14px 16px;border:1px solid var(--background-modifier-border);border-radius:10px;font-size:13px;line-height:1.6;background:var(--background-secondary);color:var(--text-normal);overflow-wrap:anywhere}
 .dsh-web-install-modal .dsh-web-install-stage::before{display:none}
 .dsh-web-install-modal .install-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:22px}
 .dsh-web-install-modal .dsh-web-install-meta{margin:0;font-size:11px;color:var(--text-muted);font-variant-numeric:tabular-nums}
@@ -23,12 +23,16 @@ const styles = `
 .dsh-web-install-modal button:disabled{cursor:wait}
 .dsh-web-install-modal .install-cancel{background:transparent;border:1px solid var(--background-modifier-border);color:var(--text-muted)}
 .dsh-web-install-modal .install-cancel:hover{background:var(--background-modifier-hover);color:var(--text-normal)}
+.dsh-web-install-modal .install-checks{margin:14px 0;display:grid;gap:8px;font-size:12px}
+.dsh-web-install-modal .install-check{display:flex;gap:8px;line-height:1.5;color:var(--text-muted)}
+.dsh-web-install-modal .install-check[data-status=failed]{color:var(--text-error)}
+.dsh-web-install-modal .install-check[data-status=passed] .install-check-icon{color:var(--text-success)}
 @media(max-width:460px){.dsh-web-install-modal .dsh-web-install-milestones{gap:6px}.dsh-web-install-modal .install-step-label{font-size:10px}.dsh-web-install-modal h2{font-size:20px}}
 @media(prefers-reduced-motion:reduce){.dsh-web-install-modal *{transition:none!important}}
 `;
 function createModal(obsidian) {
   return class InstallModal extends obsidian.Modal {
-    constructor(app, cancel) { super(app); this.cancelInstall = cancel; this.finished = false; this.cancelling = false; this.percent = 0; this.stage = '准备安装环境'; this.steps = []; }
+    constructor(app, cancel, options={}) { super(app); this.options=options;this.checkRows=new Map();this.cancelInstall = cancel; this.finished = false; this.cancelling = false; this.percent = 0; this.stage = '检测安装环境'; this.steps = []; }
     onOpen() {
       this.modalEl.addClass('modularob-install-dialog');
       this.modalEl.style.width = 'min(540px, 92vw)';
@@ -36,7 +40,7 @@ function createModal(obsidian) {
       const el = this.contentEl; el.empty(); el.addClass('dsh-web-install-modal');
       el.createEl('style', { text: styles });
       el.createDiv({ cls: 'install-eyebrow', text: 'DSH WEB / SETUP' });
-      el.createEl('h2', { text: '安装 DSH Web' });
+      el.createEl('h2', { text: this.options.repair?'修复 DSH Web':'安装 DSH Web' });
       el.createEl('p', { cls: 'install-subtitle', text: '完成后自动打开。取消后窗口立即关闭，文件在后台清理。' });
       const list = el.createDiv({ cls: 'dsh-web-install-milestones' });
       list.setAttribute('aria-label', '安装步骤');
@@ -47,9 +51,13 @@ function createModal(obsidian) {
         return { item, marker };
       });
       this.stageEl = el.createDiv({ cls: 'dsh-web-install-stage' }); this.stageEl.setAttribute('role', 'status'); this.stageEl.setAttribute('aria-live', 'polite');
+      this.checkList=el.createDiv({cls:'install-checks'});
       const footer = el.createDiv({ cls: 'install-footer' });
       this.elapsedEl = footer.createDiv({ cls: 'dsh-web-install-meta', text: '已用时 0 秒' });
       this.action = footer.createEl('button', { cls: 'install-cancel', text: '取消安装' }); this.action.onclick = () => void this.close();
+      this.copyButton=footer.createEl('button',{text:'复制诊断'});this.copyButton.style.display='none';
+      this.copyButton.onclick=()=>{if(typeof navigator!=='undefined')void navigator.clipboard?.writeText(this.diagnostic||this.stage)};
+      el.createDiv({cls:'dsh-web-install-meta',text:'安装器 '+(this.options.revision||'unknown')});
       this.started = Date.now(); this.timer = setInterval(() => this.elapsedEl.setText(`已用时 ${Math.floor((Date.now()-this.started)/1000)} 秒`), 1000);
       this.render();
     }
@@ -64,6 +72,22 @@ function createModal(obsidian) {
       });
     }
     setProgress(percent, stage) { if (this.dismissed || this.finished || this.cancelling) return; this.percent = Math.max(this.percent, Math.min(100, Number(percent)||0)); this.stage = stage || this.stage; this.render(); }
+    setCheck(check) {
+      if(this.dismissed||this.finished)return;
+      let row=this.checkRows.get(check.id);
+      if(!row){const el=this.checkList.createDiv({cls:'install-check'});row={el,icon:el.createSpan({cls:'install-check-icon'}),text:el.createSpan()};this.checkRows.set(check.id,row)}
+      row.el.dataset.status=check.status;row.icon.setText(check.status==='passed'?'✓':check.status==='failed'?'×':'…');row.text.setText(check.label+'：'+check.detail);
+      if(check.status==='failed'&&!row.help) {
+        row.help=true;
+        if(check.id==='obsidian') {
+          const settings=row.el.createEl('button',{text:'打开设置'});settings.onclick=()=>{this.app.setting?.open();this.app.setting?.openTabById?.('general')};
+          const download=row.el.createEl('button',{text:'更新 Obsidian'});download.onclick=()=>window.open('https://obsidian.md/download');
+        } else if(check.id==='node'||check.id==='npm'||check.detail.includes('Node.js')) {
+          const download=row.el.createEl('button',{text:'下载 Node.js'});download.onclick=()=>window.open('https://nodejs.org/');
+        }
+      }
+    }
+    setDiagnostic(text){this.diagnostic=text;if(!this.dismissed&&this.copyButton)this.copyButton.style.display='';}
     close() {
       if (this.dismissed) return;
       this.dismissed = true;
@@ -76,6 +100,7 @@ function createModal(obsidian) {
     finish(ok, message) {
       this.finished = true; this.succeeded = ok; this.stage = message; clearInterval(this.timer); if (this.dismissed) return; this.render();
       this.action.disabled = false; this.action.setText('完成'); this.action.classList.remove('install-cancel');
+      if(!ok&&this.retry){this.action.setText('重新检测');this.action.onclick=()=>{this.close();setTimeout(()=>this.retry(),0)}}
     }
     onClose() { clearInterval(this.timer); this.contentEl.empty(); }
   };
@@ -84,22 +109,31 @@ async function install(plugin, options, context) {
   if (plugin._dshInstalling) { context.notice(plugin._dshCleaning ? '上次安装正在后台清理，请稍后重试。' : 'DSH Web 安装正在进行中...'); return; }
   plugin._dshInstalling = true;
   const controller = new AbortController();
-  const modal = plugin._createDshInstallModal(() => { plugin._dshCleaning = true; controller.abort(); context.notice('已取消安装，正在后台清理。'); }); modal.open();
+  const modal = plugin._createDshInstallModal(() => { plugin._dshCleaning = true; controller.abort(); context.notice('已取消安装，正在后台清理。'); },{...options,revision:context.revision}); modal.retry=()=>install(plugin,options,context);modal.open();
   plugin.register?.(() => controller.abort());
   try {
+    if(typeof context.preflight!=='function'||typeof context.validate!=='function')throw Error('安装器缺少前置检测或验收模块，请更新 CLI Commander。');
+    const plan=await context.preflight({signal:controller.signal,onCheck:check=>modal.setCheck?.(check)});
+    if(controller.signal.aborted){const error=Error('安装已取消。');error.name='AbortError';throw error;}
     if (context.beforeInstall) await context.beforeInstall(controller.signal);
     if (controller.signal.aborted) { const error=new Error('安装已取消。'); error.name='AbortError'; throw error; }
-    await context.runInstallation({ script: context.script, cwd: plugin.app.vault.adapter.basePath,
-      env: { ...process.env, DSH_UPDATE: options.updateDsh ? '1' : '0', DSH_NO_OPEN: '1', DSH_VAULT_PATH: plugin.app.vault.adapter.basePath }, signal: controller.signal,
+    modal.setProgress?.(4,'环境检测通过，准备安装');
+    const result=await context.runInstallation({ script: context.script, cwd: plugin.app.vault.adapter.basePath,
+      env: { ...plan.env, DSH_UPDATE: options.updateDsh ? '1' : '0', DSH_NO_OPEN: '1', DSH_VAULT_PATH: plugin.app.vault.adapter.basePath }, signal: controller.signal,
+      validate: async info=>{modal.setProgress?.(92,'验证安装文件及 DSH Web 服务');return context.validate(plan,info)},
       onOutput: line => { const progress = line.match(/^PROGRESS\s+(\d+)\s+(.*)/); if (progress) modal.setProgress(Number(progress[1]), progress[2]); },
     });
-    await context.onReady?.();
-    const url = plugin.readDshWebUrl();
-    if (url) { plugin.settings.dshWebInstalled = true; plugin.settings.dshWebUrl = url; await plugin.saveSettings(); }
+    if(!result?.value?.url)throw Error('安装未返回通过验收的服务地址，不能判定安装完成。');
+    const url=result.value.url;
+    plugin.settings.dshWebInstalled = true; plugin.settings.dshWebUrl = url; await plugin.saveSettings();
+    let opened,openError;
+    try{opened=await context.onReady?.(result.value,plan)}catch(error){openError=error.message}
+    if(opened!==true){modal.setDiagnostic?.('服务已通过验收。\n'+(openError||'')+(result.logFile?'\n安装日志：'+result.logFile:''));modal.finish(false,'DSH Web 服务已就绪，但未能在 Obsidian 中打开。请检查 CLI 后重试。');return;}
     modal.finish(true, '安装完成，DSH Web 已就绪。');
     if (modal.dismissed) context.notice('安装已完成，DSH Web 已就绪。');
   } catch (error) {
-    const message = error.name === 'AbortError' ? '安装已取消，本次产生的文件已清理。' : error.message;
+    const message = error.name === 'AbortError' ? '安装已取消，本次产生的文件已清理。' : error.message+(error.logFile?'\n安装日志：'+error.logFile:'');
+    modal.setDiagnostic?.(message+'\n'+JSON.stringify(error.checks||[],null,2));
     modal.finish(false, message);
     if (modal.dismissed) context.notice(message);
   } finally { plugin._dshInstalling = false; plugin._dshCleaning = false; }

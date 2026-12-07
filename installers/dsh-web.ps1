@@ -22,20 +22,39 @@ function Invoke-NpmInstall {
 
 # 2. ensure npm global bin is on PATH
 $npmBin = (npm config get prefix)
-if ($env:Path -notlike "*$npmBin*") { $env:Path = "$npmBin;$env:Path" }
+if ($LASTEXITCODE -ne 0 -or -not [IO.Path]::IsPathRooted($npmBin)) { throw 'Could not determine npm global prefix' }
+$env:Path = "$env:DSH_NODE_DIR;$npmBin;$env:Path"
+$nodeVersion = (& node --version | Out-String).Trim() -replace '^v',''
+if ($LASTEXITCODE -ne 0 -or $nodeVersion -notmatch '^\d+\.\d+\.\d+$' -or [version]$nodeVersion -lt [version]'24.9.0') { throw '需要系统 Node.js >=24.9.0，请更新 Node.js 并重启 Obsidian。' }
+function Read-NpmVersion($spec) {
+  $text = & npm view $spec version --json --prefer-online --registry=https://registry.npmjs.org/
+  if ($LASTEXITCODE -ne 0) { throw "Could not read npm official $spec" }
+  $v = ($text | Out-String | ConvertFrom-Json)
+  if ($v -isnot [string] -or $v -notmatch '^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$') { throw 'Invalid npm version' }
+  return $v
+}
+$dshVersion = if ($env:DSH_TARGET_CLI_VERSION) { $env:DSH_TARGET_CLI_VERSION } else { Read-NpmVersion '@deepseek-ai/dsh@latest' }
+$pnpmTarget = if ($env:DSH_TARGET_PNPM_VERSION) { $env:DSH_TARGET_PNPM_VERSION } else { Read-NpmVersion 'pnpm@latest' }
+$engineJson = & npm view "@deepseek-ai/dsh@$dshVersion" engines.node --json --prefer-online --registry=https://registry.npmjs.org/
+if ($LASTEXITCODE -ne 0) { throw 'Could not verify DSH Node requirement' }
+$engine = ($engineJson | Out-String | ConvertFrom-Json)
+if ($engine -notmatch '^>=\s*(\d+(?:\.\d+){0,2})$') { throw 'Cannot verify DSH Node requirement' }
+$minimum = (($Matches[1] -split '\.') + @('0','0'))[0..2] -join '.'
+if ([version]$nodeVersion -lt [version]$minimum) { throw "Node.js $nodeVersion does not meet DSH requirement $engine" }
+$dshCommand = if ($env:DSH_CLI_EXECUTABLE) { $env:DSH_CLI_EXECUTABLE } else { Join-Path $npmBin 'dsh.cmd' }
 
 Write-Host 'PROGRESS 8 安装 DSH CLI / pnpm（首次可能较慢）'
 # 3. install DSH CLI + pnpm if missing
 $dshReady = $false
-if (Get-Command dsh -ErrorAction SilentlyContinue) {
-  & dsh --version *> $null
-  $dshReady = $LASTEXITCODE -eq 0
+if (Get-Command $dshCommand -ErrorAction SilentlyContinue) {
+  $installedDshVersion = (& $dshCommand --version | Out-String).Trim()
+  $dshReady = $LASTEXITCODE -eq 0 -and $installedDshVersion -eq $dshVersion
 }
 if ((-not $dshReady) -or ($env:DSH_UPDATE -eq '1')) {
   Write-Host 'Installing/updating @deepseek-ai/dsh and pnpm...'
   Invoke-NpmInstall install -g --no-audit --no-fund `
     --allow-scripts=pnpm,@deepseek-ai/dsh-subprocess-local,koffi,node-pty,protobufjs `
-    @deepseek-ai/dsh@latest pnpm
+    "@deepseek-ai/dsh@$dshVersion" "pnpm@$pnpmTarget"
 }
 $pnpmReady = $false
 if (Get-Command pnpm -ErrorAction SilentlyContinue) {
@@ -44,18 +63,20 @@ if (Get-Command pnpm -ErrorAction SilentlyContinue) {
   $pnpmReady = $pnpmVersion -match '^\d+\.\d+\.\d+$' -and (([int]$pnpmParts[0] -gt 12) -or (([int]$pnpmParts[0] -eq 12) -and ([int]$pnpmParts[1] -ge 23)))
 }
 if (-not $pnpmReady) {
-  Invoke-NpmInstall install -g --no-audit --no-fund --allow-scripts=pnpm pnpm@latest
+  Invoke-NpmInstall install -g --no-audit --no-fund --allow-scripts=pnpm "pnpm@$pnpmTarget"
 }
+$installedDshVersion = (& $dshCommand --version | Out-String).Trim()
+if ($LASTEXITCODE -ne 0 -or $installedDshVersion -ne $dshVersion) { throw 'DSH CLI installation version mismatch' }
+$verifiedPnpm = (& pnpm --version | Out-String).Trim()
+if ($LASTEXITCODE -ne 0 -or $verifiedPnpm -notmatch '^\d+\.\d+\.\d+$' -or [version]$verifiedPnpm -lt [version]'12.23.0') { throw 'pnpm installation verification failed' }
 Write-Host 'PROGRESS 45 DSH CLI 已就绪'
 
 Write-Host 'PROGRESS 50 安装 ModularOB Connectors'
 # Resolve official latest once, then install and verify that exact version.
 $webPackage = Join-Path $dshHome 'profiles\web\package.json'
-$versionJson = & npm view modularob-connectors@latest version --json --prefer-online --registry=https://registry.npmjs.org/
-if ($LASTEXITCODE -ne 0) { throw 'Could not read npm official latest' }
-$connectorVersion = ($versionJson | Out-String | ConvertFrom-Json)
+$connectorVersion = if ($env:DSH_TARGET_CONNECTOR_VERSION) { $env:DSH_TARGET_CONNECTOR_VERSION } else { Read-NpmVersion 'modularob-connectors@latest' }
 if ($connectorVersion -isnot [string] -or $connectorVersion -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$') { throw 'npm latest must be a stable version' }
-& dsh plugin --profile web add "modularob-connectors@$connectorVersion" --save-exact --registry=https://registry.npmjs.org/ --minimum-release-age-exclude=modularob-connectors
+& $dshCommand plugin --profile web add "modularob-connectors@$connectorVersion" --save-exact --registry=https://registry.npmjs.org/ --minimum-release-age-exclude=modularob-connectors
 if ($LASTEXITCODE -ne 0) { throw 'Connector installation failed; existing plugin preserved' }
 $installed = Get-Content -Raw (Join-Path $dshHome 'profiles\web\node_modules\modularob-connectors\package.json') | ConvertFrom-Json
 if ($installed.name -ne 'modularob-connectors' -or $installed.version -ne $connectorVersion) { throw 'Connector installation version mismatch' }
@@ -71,7 +92,7 @@ $policyScript | & node - (Join-Path $dshHome 'profiles\web')
 if ($LASTEXITCODE -ne 0) { throw 'Could not save the connector release-age policy' }
 Write-Host "Installed ModularOB $connectorVersion from npm official"
 if (Select-String -Path $webPackage -Pattern '"@local/dsh-obsidian-connector"' -Quiet -ErrorAction SilentlyContinue) {
-  & dsh plugin --profile web remove @local/dsh-obsidian-connector
+  & $dshCommand plugin --profile web remove @local/dsh-obsidian-connector
   if ($LASTEXITCODE -ne 0) { throw 'Could not retire the legacy connector' }
 }
 Write-Host 'PROGRESS 70 ModularOB 已安装'
@@ -95,7 +116,7 @@ request.on('error', () => {});
 $url = (& node -e $reuseScript $stateDir | Out-String).Trim()
 if (-not $url) {
 Remove-Item $log, $err -ErrorAction SilentlyContinue
-$dsh = (Get-Command dsh).Source
+$dsh = (Get-Command $dshCommand).Source
 # dsh is usually dsh.cmd; launch it through cmd.exe for reliable redirection.
 $cmdLine = '/c ""' + $dsh + '" web --host 127.0.0.1 --port 30890 --no-open"'
 $serverProcess = Start-Process -FilePath 'cmd.exe' -ArgumentList $cmdLine `
@@ -139,4 +160,8 @@ if (-not $opened) {
 
 }
 Write-Host 'PROGRESS 100 完成'
+if ($env:DSH_INSTALL_RUN_ID) {
+  $result = @{runId=$env:DSH_INSTALL_RUN_ID;connectorVersion=$connectorVersion;dshVersion=$dshVersion;port=30890}
+  Write-Output ('DSH_INSTALL_RESULT ' + ($result | ConvertTo-Json -Compress))
+}
 Write-Host 'Done.'

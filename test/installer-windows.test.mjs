@@ -22,19 +22,23 @@ function npm {
   Add-Content -Path $env:CALLS -Value ('npm ' + ($args -join ' '))
   $global:LASTEXITCODE = 0
   if ($args[0] -eq 'config') { $env:TEST_BIN; return }
+  if ($args[0] -eq 'install') { $global:TOOLS_READY = $true; return }
   if ($args[0] -eq 'view') {
     if ($env:MODE -eq 'query-failed') { $global:LASTEXITCODE = 1; return }
+    if ($args -contains 'engines.node') { '">=24.9.0"'; return }
+    if ($args[1] -eq 'pnpm@latest') { '"12.26.0"'; return }
+    if ($args[1] -like '@deepseek-ai/dsh*') { '"0.2.2-rc.5"'; return }
     if ($env:MODE -eq 'prerelease') { '"0.7.3-beta.1"' } else { '"0.7.3"' }
   }
 }
 function pnpm {
   $global:LASTEXITCODE = 0
-  if ($env:MODE -eq 'old-pnpm') { '10.0.0' } else { '12.26.0' }
+  if ($env:MODE -eq 'old-pnpm' -and -not $global:TOOLS_READY) { '10.0.0' } else { '12.26.0' }
 }
 function dsh {
   Add-Content -Path $env:CALLS -Value ('dsh ' + ($args -join ' '))
   $global:LASTEXITCODE = 0
-  if ($args -contains '--version') { if ($env:MODE -eq 'broken-cli') { $global:LASTEXITCODE = 1 }; return }
+  if ($args -contains '--version') { if ($env:MODE -eq 'broken-cli' -and -not $global:TOOLS_READY) { $global:LASTEXITCODE = 1 } else { '0.2.2-rc.5' }; return }
   if ($args -contains 'remove') { return }
   if ($env:MODE -eq 'install-failed') { $global:LASTEXITCODE = 1; return }
   $version = if ($env:MODE -eq 'version-mismatch') { '0.6.9' } else { '0.7.3' }
@@ -48,8 +52,8 @@ function dsh {
       const script = path.join(dir, 'test.ps1')
       await fs.writeFile(script, '\ufeff' + mocks + source)
       const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script], {
-        encoding: 'utf8', timeout: 15000,
-        env: { ...process.env, DSH_HOME: dshHome, CALLS: log, MODE: mode, DSH_UPDATE: '0', TEST_BIN: dir },
+        encoding: 'utf8', timeout: 30000,
+        env: { ...process.env, DSH_HOME: dshHome, CALLS: log, MODE: mode, DSH_UPDATE: '0', TEST_BIN: dir,DSH_CLI_EXECUTABLE:'dsh' },
       })
       const calls = await fs.readFile(log, 'utf8')
       assert.doesNotMatch(calls, /github:|npmmirror|prefer-offline/)
@@ -58,8 +62,8 @@ function dsh {
         assert.match(calls, /add modularob-connectors@0.7.3 --save-exact --registry=https:\/\/registry.npmjs.org\/ --minimum-release-age-exclude=modularob-connectors/)
         assert.ok(calls.indexOf('add ') < calls.indexOf('remove '))
         assert.deepEqual(YAML.parse(await fs.readFile(policyFile,'utf8')).minimumReleaseAgeExclude,['another-trusted-plugin@1.0.0','modularob-connectors'])
-        if (mode === 'old-pnpm') assert.match(calls, /install -g .*pnpm@latest/)
-        if (mode === 'broken-cli') assert.match(calls, /@deepseek-ai\/dsh@latest/)
+        if (mode === 'old-pnpm') assert.match(calls, /install -g .*pnpm@12.26.0/)
+        if (mode === 'broken-cli') assert.match(calls, /@deepseek-ai\/dsh@0.2.2-rc.5/)
       } else {
         assert.notEqual(result.status, 0)
         assert.doesNotMatch(calls, /remove/)

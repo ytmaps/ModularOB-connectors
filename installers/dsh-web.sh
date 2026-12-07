@@ -21,20 +21,30 @@ echo "PROGRESS 2 准备安装环境"
 
 echo "PROGRESS 4 检查 npm / nvm 配置"
 # Keep registry and retry settings local to this installer process.
-export PATH="$HOME/.npm-global/bin:$PATH"
+export PATH="${DSH_NODE_DIR:+$DSH_NODE_DIR:}$HOME/.npm-global/bin:$PATH"
 export npm_config_fetch_retries=1 npm_config_fetch_timeout=15000
 npm_official() {
   npm "$@" --registry=https://registry.npmjs.org/ --prefer-online
 }
 
+node -e 'const v=process.versions.node.split(".").map(Number);if(v[0]<24||v[0]===24&&v[1]<9)throw Error("需要系统 Node.js >=24.9.0，请更新 Node.js 后重试");'
+read_version() {
+  npm_official view "$1" version --json | node -e 'let t="";process.stdin.on("data",c=>t+=c);process.stdin.on("end",()=>{const v=JSON.parse(t);if(typeof v!=="string"||!/^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/.test(v))throw Error("Invalid npm version");process.stdout.write(v)})'
+}
+DSH_VERSION="${DSH_TARGET_CLI_VERSION:-$(read_version @deepseek-ai/dsh@latest)}"
+PNPM_VERSION="${DSH_TARGET_PNPM_VERSION:-$(read_version pnpm@latest)}"
+# Standalone runs also verify the target's runtime requirement before installing.
+npm_official view "@deepseek-ai/dsh@$DSH_VERSION" engines.node --json | node -e '
+let t="";process.stdin.on("data",c=>t+=c);process.stdin.on("end",()=>{const r=JSON.parse(t),m=String(r).match(/^>=\s*(\d+(?:\.\d+){0,2})$/);if(!m)throw Error("Cannot verify DSH Node requirement");const a=process.versions.node.split(".").map(Number),b=[...m[1].split("."),0,0].slice(0,3).map(Number);for(let i=0;i<3;i++){if(a[i]>b[i])return;if(a[i]<b[i])throw Error("Node.js does not meet DSH requirement "+r)}});'
+DSH_CMD="${DSH_CLI_EXECUTABLE:-$HOME/.npm-global/bin/dsh}"
 echo "PROGRESS 8 安装 DSH CLI / pnpm（首次可能较慢）"
 # 2. install/update DSH CLI + pnpm
-if ! command -v dsh >/dev/null 2>&1 || ! dsh --version >/dev/null 2>&1 || [ "${DSH_UPDATE:-0}" = "1" ]; then
+if [ ! -x "$DSH_CMD" ] || [ "$("$DSH_CMD" --version 2>/dev/null || true)" != "$DSH_VERSION" ] || [ "${DSH_UPDATE:-0}" = "1" ]; then
   echo "Installing/updating @deepseek-ai/dsh and pnpm..."
   npm_official install -g --prefix "$HOME/.npm-global" \
     --no-audit --no-fund \
     --allow-scripts=pnpm,@deepseek-ai/dsh-subprocess-local,koffi,node-pty,protobufjs \
-    @deepseek-ai/dsh@latest pnpm
+    "@deepseek-ai/dsh@$DSH_VERSION" "pnpm@$PNPM_VERSION"
 fi
 # This flag is supported starting with pnpm 12.23; keep the global tool current.
 if ! command -v pnpm >/dev/null 2>&1 || ! node -e '
@@ -42,21 +52,23 @@ const v=process.argv[1].split(".").map(Number);
 process.exit(v[0]>12 || v[0]===12 && v[1]>=23 ? 0 : 1);
 ' "$(pnpm --version)"; then
   npm_official install -g --prefix "$HOME/.npm-global" \
-    --no-audit --no-fund --allow-scripts=pnpm pnpm@latest
+    --no-audit --no-fund --allow-scripts=pnpm "pnpm@$PNPM_VERSION"
 fi
+[ "$("$DSH_CMD" --version)" = "$DSH_VERSION" ] || { echo 'ERROR: DSH CLI 安装后版本验证失败'; exit 1; }
+node -e 'const v=process.argv[1].split(".").map(Number);if(v.length!==3||v.some(x=>!Number.isFinite(x))||v[0]<12||v[0]===12&&v[1]<23)throw Error("pnpm installation verification failed");' "$(pnpm --version)"
 
 echo "PROGRESS 45 DSH CLI 已就绪"
-export PATH="$HOME/.npm-global/bin:$PATH"
+export PATH="${DSH_NODE_DIR:+$DSH_NODE_DIR:}$HOME/.npm-global/bin:$PATH"
 
 echo "PROGRESS 50 安装 ModularOB Connectors"
 # Resolve official latest once, then install and verify that exact version.
-CONNECTOR_VERSION=$(npm_official view modularob-connectors@latest version --json | node -e '
+CONNECTOR_VERSION="${DSH_TARGET_CONNECTOR_VERSION:-$(npm_official view modularob-connectors@latest version --json | node -e '
 let text=""; process.stdin.on("data",chunk=>text+=chunk); process.stdin.on("end",()=>{
   const version=JSON.parse(text);
   if (typeof version!=="string" || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)) throw Error("npm latest must be a stable version");
   process.stdout.write(version);
-});')
-dsh plugin --profile web add "modularob-connectors@$CONNECTOR_VERSION" --save-exact \
+});')}"
+"$DSH_CMD" plugin --profile web add "modularob-connectors@$CONNECTOR_VERSION" --save-exact \
   --registry=https://registry.npmjs.org/ --minimum-release-age-exclude=modularob-connectors
 node -e '
 const fs=require("node:fs");
@@ -74,7 +86,7 @@ policyModule.exports.ensureProfilePolicy(profile, {yamlFile: path.join(profile, 
 echo "Installed ModularOB $CONNECTOR_VERSION from npm official"
 # Only retire the legacy name after the replacement installed successfully.
 if grep -q '"@local/dsh-obsidian-connector"' "${DSH_HOME:-$HOME/.dsh}/profiles/web/package.json" 2>/dev/null; then
-  dsh plugin --profile web remove @local/dsh-obsidian-connector
+  "$DSH_CMD" plugin --profile web remove @local/dsh-obsidian-connector
 fi
 echo "PROGRESS 70 ModularOB 已安装"
 
@@ -98,7 +110,7 @@ NODE
 URL=$(node -e "$REUSE_SCRIPT" "$STATE_DIR")
 if [ -z "$URL" ]; then
 : > "$LOG"
-nohup dsh web --host 127.0.0.1 --port 30890 --no-open > "$LOG" 2>&1 &
+nohup "${DSH_CLI_EXECUTABLE:-dsh}" web --host 127.0.0.1 --port 30890 --no-open > "$LOG" 2>&1 &
 WEB_PID=$!
 echo "DSH_INSTALL_PID $WEB_PID"
 
@@ -152,4 +164,7 @@ fi
 
 fi
 echo "PROGRESS 100 完成"
+if [ -n "${DSH_INSTALL_RUN_ID:-}" ]; then
+node -e 'console.log("DSH_INSTALL_RESULT "+JSON.stringify({runId:process.env.DSH_INSTALL_RUN_ID,connectorVersion:process.argv[1],dshVersion:process.argv[2],port:30890}))' "$CONNECTOR_VERSION" "$DSH_VERSION"
+fi
 echo "Done."

@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import transaction from '../lib/install-transaction.cjs'
 import ui from '../scripts/install-modal.cjs'
+const flow=overrides=>({script:'',notice(){},preflight:async()=>({env:{...process.env}}),validate:async()=>({url:'http://127.0.0.1:30890/?token=fixture'}),onReady:async()=>true,...overrides})
 
 for (const mode of ['cancel', 'failure', 'success']) {
   test(`installation transaction ${mode} restores old files and removes new artifacts`, { timeout: 15000 }, async () => {
@@ -50,10 +51,12 @@ test('cancel and Escape dismiss immediately while cleanup runs independently', (
 })
 
 test('plugin remains busy until cancellation cleanup settles', async () => {
-  let cleanup, modal, aborted=false
+  let cleanup, modal, aborted=false,started
+  const entered=new Promise(resolve=>{started=resolve})
   const gate=new Promise(resolve=>{cleanup=resolve})
   const plugin={app:{vault:{adapter:{basePath:'/tmp'}}},settings:{},register(){},_createDshInstallModal(cancel){modal={open(){},finish(ok,text){this.result={ok,text}},cancel};return modal}}
-  const run=ui.install(plugin,{}, {script:'',notice(){},runInstallation:async({signal})=>{signal.addEventListener('abort',()=>{aborted=true});await gate;const error=Error('cancelled');error.name='AbortError';throw error}})
+  const run=ui.install(plugin,{}, flow({runInstallation:async({signal})=>{signal.addEventListener('abort',()=>{aborted=true});started();await gate;const error=Error('cancelled');error.name='AbortError';throw error}}))
+  await entered
   modal.cancel();assert.equal(aborted,true);assert.equal(plugin._dshInstalling,true);assert.equal(plugin._dshCleaning,true)
   cleanup();await run
   assert.equal(plugin._dshInstalling,false);assert.equal(plugin._dshCleaning,false);assert.equal(modal.result.ok,false)
@@ -64,9 +67,9 @@ test('installation stops the old service before package mutation and reloads aft
   const calls=[]
   const plugin={app:{vault:{adapter:{basePath:'/tmp'}}},settings:{},register(){},readDshWebUrl:()=> 'url',saveSettings:async()=>calls.push('save'),
     _createDshInstallModal(){return {open(){},finish(ok){assert.equal(ok,true);calls.push('finish')}}}}
-  await ui.install(plugin,{}, {script:'',notice(){},beforeInstall:async signal=>{assert.equal(signal.aborted,false);calls.push('stop')},
-    runInstallation:async({env})=>{assert.equal(env.DSH_NO_OPEN,'1');calls.push('install')},onReady:async()=>calls.push('reload')})
-  assert.deepEqual(calls,['stop','install','reload','save','finish'])
+  await ui.install(plugin,{}, flow({preflight:async()=>{calls.push('preflight');return {env:{...process.env}}},beforeInstall:async signal=>{assert.equal(signal.aborted,false);calls.push('stop')},
+    runInstallation:async({env,validate})=>{assert.equal(env.DSH_NO_OPEN,'1');calls.push('install');return {value:await validate({})}},onReady:async()=>{calls.push('reload');return true}}))
+  assert.deepEqual(calls,['preflight','stop','install','save','reload','finish'])
 })
 
 test('cancelling during ownership verification prevents the package transaction', async () => {
@@ -74,7 +77,7 @@ test('cancelling during ownership verification prevents the package transaction'
   const gate=new Promise(resolve=>{release=resolve})
   const plugin={app:{vault:{adapter:{basePath:'/tmp'}}},settings:{},register(){},
     _createDshInstallModal(cancel){return modal={open(){},cancel,finish(ok){assert.equal(ok,false)}}}}
-  const run=ui.install(plugin,{}, {script:'',notice(){},beforeInstall:async()=>gate,runInstallation:()=>assert.fail('must not change packages')})
+  const run=ui.install(plugin,{}, flow({beforeInstall:async()=>gate,runInstallation:()=>assert.fail('must not change packages')}))
   modal.cancel();assert.equal(plugin._dshCleaning,true)
   release();await run
   assert.equal(plugin._dshInstalling,false);assert.equal(plugin._dshCleaning,false)
@@ -82,6 +85,37 @@ test('cancelling during ownership verification prevents the package transaction'
 
 test('failed service ownership verification prevents package mutation', async () => {
   const plugin={app:{vault:{adapter:{basePath:'/tmp'}}},settings:{},register(){},_createDshInstallModal(){return {open(){},finish(ok,message){assert.equal(ok,false);assert.match(message,/unverified/)}}}}
-  await ui.install(plugin,{}, {script:'',notice(){},beforeInstall:async()=>{throw Error('unverified service')},runInstallation:()=>assert.fail('must not change packages')})
+  await ui.install(plugin,{}, flow({beforeInstall:async()=>{throw Error('unverified service')},runInstallation:()=>assert.fail('must not change packages')}))
   assert.equal(plugin._dshInstalling,false)
+})
+
+test('a zero-work executor cannot report success even when it returns normally',async()=>{
+ let result
+ const plugin={app:{vault:{adapter:{basePath:'/tmp'}}},settings:{},register(){},saveSettings:()=>assert.fail('must not persist success'),_createDshInstallModal(){return {open(){},finish(ok,message){result={ok,message}}}}}
+ await ui.install(plugin,{},flow({runInstallation:async()=>undefined}))
+ assert.equal(result.ok,false);assert.match(result.message,/未返回通过验收/)
+})
+test('a prerequisite failure never stops the service or invokes installation',async()=>{
+ let result
+ const plugin={app:{vault:{adapter:{basePath:'/tmp'}}},settings:{},register(){},_createDshInstallModal(){return {open(){},finish(ok,message){result={ok,message}}}}}
+ await ui.install(plugin,{},flow({preflight:async()=>{throw Error('CLI disabled')},beforeInstall:()=>assert.fail('must preserve service'),runInstallation:()=>assert.fail('must not install')}))
+ assert.equal(result.ok,false);assert.equal(result.message,'CLI disabled')
+})
+test('readiness rejection rolls back files before committing and retains a redacted diagnostic log',async()=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'readiness-rollback-'))
+ try{
+  const target=path.join(root,'original');await fs.writeFile(target,'keep')
+  const code=`require('node:fs').writeFileSync(process.env.TARGET,'changed');console.error('http://127.0.0.1:30890/?token=secret');console.log('DSH_INSTALL_RESULT '+JSON.stringify({runId:process.env.DSH_INSTALL_RUN_ID}));`
+  let failure
+  try{await transaction.runInstallation({script:'',cwd:root,env:{...process.env,TARGET:target,DSH_HOME:path.join(root,'state')},targets:[target],command:process.execPath,args:['-e',code],validate:async()=>{throw Error('service authentication failed')}})}catch(error){failure=error}
+  assert.match(failure.message,/authentication/)
+  assert.equal(await fs.readFile(target,'utf8'),'keep')
+  const log=await fs.readFile(failure.logFile,'utf8');assert.match(log,/\[stderr\]/);assert.doesNotMatch(log,/token=secret/)
+ }finally{await fs.rm(root,{recursive:true,force:true})}
+})
+for(const receipt of ['',`console.log('DSH_INSTALL_RESULT '+JSON.stringify({runId:'stale'}));`])test('exit zero without a fresh receipt cannot commit an installation',async()=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'missing-install-receipt-'))
+ try{
+  await assert.rejects(transaction.runInstallation({script:'',cwd:root,env:{...process.env,DSH_HOME:path.join(root,'state')},targets:[],command:process.execPath,args:['-e',receipt],validate:()=>assert.fail('invalid receipt must fail before postconditions') }),/未返回本次执行/)
+ }finally{await fs.rm(root,{recursive:true,force:true})}
 })
