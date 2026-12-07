@@ -9,7 +9,7 @@ import { patchWebService } from './patch-cli-web-service.mjs'
 const [pluginDir] = process.argv.slice(2)
 if (!pluginDir) throw new Error('Usage: node scripts/patch-cli-commander.mjs <plugin-directory>')
 const target = path.join(pluginDir, 'main.js')
-let main = fs.readFileSync(target, 'utf8')
+let main = fs.readFileSync(target, 'utf8').replace(/\r\n/g,'\n')
 for (const [platform, file] of [['UNIX', 'dsh-web.sh'], ['WINDOWS', 'dsh-web.ps1']]) {
   const pattern = new RegExp(`const DSH_WEB_${platform}_SCRIPT_B64 = '[^']+';`)
   if (!pattern.test(main)) throw new Error(`Missing embedded ${platform} installer`)

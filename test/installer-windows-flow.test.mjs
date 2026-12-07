@@ -32,7 +32,7 @@ if(tool==='npm') {
  if(args[0]==='--version')console.log('11.0.0');
  else if(args[0]==='config')console.log(env.FIXTURE_BIN);
  else if(args[0]==='view')console.log(JSON.stringify(args.includes('engines.node')?'>=24.9.0':args[1].startsWith('@deepseek-ai/dsh')?'0.2.2-rc.5':args[1].startsWith('pnpm')?'12.26.0':'0.6.14'));
- else if(args[0]==='install')fs.writeFileSync(path.join(env.FIXTURE_BIN,'dsh.cmd'),${JSON.stringify(command('dsh'))});
+ else if(args[0]==='install'){console.error('npm warning fixture: non-fatal stderr');fs.writeFileSync(path.join(env.FIXTURE_BIN,'dsh.cmd'),${JSON.stringify(command('dsh'))});}
  else process.exit(9);
 } else if(tool==='pnpm')console.log('12.26.0');
 else if(tool==='obsidian') {
