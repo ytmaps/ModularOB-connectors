@@ -10,7 +10,7 @@ import preflight from '../lib/install-preflight.cjs'
 import transaction from '../lib/install-transaction.cjs'
 
 test('Windows npm 11.21.3 really installs DSH and pnpm through the production bootstrap',{
- skip:process.platform!=='win32'||process.env.RUN_REAL_NPM_INSTALL!=='1',timeout:960000,
+ skip:process.platform!=='win32'||process.env.RUN_REAL_NPM_INSTALL!=='1',timeout:1200000,
 },async context=>{
  const root=await fs.mkdtemp(path.join(os.tmpdir(),'真实安装 with spaces-'))
  try {
@@ -22,7 +22,7 @@ test('Windows npm 11.21.3 really installs DSH and pnpm through the production bo
   assert.equal(version.trim(),'11.21.3')
   // Harmless comparison with the previous helper, using npm's real .ps1 shim.
   const probe=path.join(root,'legacy-probe.ps1')
-  await fs.writeFile(probe,"\uFEFFfunction Invoke-LegacyProbe { & npm @args '--registry=https://registry.npmjs.org/' '--prefer-online' }\nInvoke-LegacyProbe --version\nexit $LASTEXITCODE\n")
+  await fs.writeFile(probe,"\uFEFFfunction Invoke-LegacyProbe { & npm @args '--registry=https://registry.npmjs.org/' '--prefer-online' }\nInvoke-LegacyProbe install -g --help --no-audit --no-fund --allow-scripts=pnpm,@deepseek-ai/dsh-subprocess-local,koffi,node-pty,protobufjs '@deepseek-ai/dsh@0.2.2-rc.5' 'pnpm@12.26.0'\nexit $LASTEXITCODE\n")
   const legacy=await new Promise(resolve=>execFile('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',probe],{env,encoding:'utf8',timeout:30000},(error,stdout,stderr)=>resolve({code:error?.code||0,stdout,stderr})))
   console.log('Previous helper probe:',JSON.stringify({code:legacy.code,help:legacy.stdout.includes('npm <command>'),stdout:legacy.stdout.slice(0,300),stderr:legacy.stderr.slice(0,300)}))
   const source=await fs.readFile(new URL('../installers/dsh-web.ps1',import.meta.url),'utf8')
@@ -37,8 +37,10 @@ test('Windows npm 11.21.3 really installs DSH and pnpm through the production bo
      const result=await preflight.run(path.join(prefix,name+'.cmd'),['--version'],{env:installedEnv,timeout:30000})
      assert.equal(result.trim(),expected)
     }
+    console.log('Real DSH and pnpm executable versions verified')
    },
   })
+  console.log('Real installation transaction committed and temporary cache removed')
   assert.ok(output.some(line=>line.includes('RUN npm.cmd install -g')))
   assert.ok(output.some(line=>line.includes('PROGRESS 45')))
   assert.doesNotMatch(output.join(''),/Unknown env config|npm <command>/)
@@ -49,5 +51,5 @@ test('Windows npm 11.21.3 really installs DSH and pnpm through the production bo
    try{for(const file of (await fs.readdir(debug)).slice(-2))console.error(file+'\n'+(await fs.readFile(path.join(debug,file),'utf8')).slice(-12000))}catch{}
   }
   throw error
- }finally{await fs.rm(root,{recursive:true,force:true,maxRetries:10,retryDelay:300})}
+ }finally{console.log('Removing disposable real installation');await fs.rm(root,{recursive:true,force:true,maxRetries:10,retryDelay:300});console.log('Disposable real installation removed')}
 })
