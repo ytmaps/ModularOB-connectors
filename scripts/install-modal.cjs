@@ -37,7 +37,7 @@ function createModal(obsidian) {
       el.createEl('style', { text: styles });
       el.createDiv({ cls: 'install-eyebrow', text: 'DSH WEB / SETUP' });
       el.createEl('h2', { text: '安装 DSH Web' });
-      el.createEl('p', { cls: 'install-subtitle', text: '完成后自动打开。取消安装会清理本次产生的文件。' });
+      el.createEl('p', { cls: 'install-subtitle', text: '完成后自动打开。取消后窗口立即关闭，文件在后台清理。' });
       const list = el.createDiv({ cls: 'dsh-web-install-milestones' });
       list.setAttribute('aria-label', '安装步骤');
       this.steps = ['准备环境', '安装运行时', '安装连接器', '启动服务'].map((label, i) => {
@@ -63,25 +63,28 @@ function createModal(obsidian) {
         if (!this.finished && i === active) item.setAttribute('aria-current', 'step'); else item.removeAttribute('aria-current');
       });
     }
-    setProgress(percent, stage) { if (this.finished || this.cancelling) return; this.percent = Math.max(this.percent, Math.min(100, Number(percent)||0)); this.stage = stage || this.stage; this.render(); }
-    async close() {
-      if (this.finished) { super.close(); return; }
-      if (this.cancelling) return;
-      this.cancelling = true; this.action.disabled = true; this.action.setText('正在取消并清理…'); this.stage = '正在停止安装并清理本次产生的文件，请稍候。'; this.render();
-      this.cancelInstall?.();
+    setProgress(percent, stage) { if (this.dismissed || this.finished || this.cancelling) return; this.percent = Math.max(this.percent, Math.min(100, Number(percent)||0)); this.stage = stage || this.stage; this.render(); }
+    close() {
+      if (this.dismissed) return;
+      this.dismissed = true;
+      const cancel = !this.finished && !this.cancelling;
+      if (cancel) this.cancelling = true;
+      // Dismiss first; the task and its cleanup continue independently.
+      super.close();
+      if (cancel) this.cancelInstall?.();
     }
     finish(ok, message) {
-      this.finished = true; this.succeeded = ok; this.stage = message; clearInterval(this.timer); this.render();
+      this.finished = true; this.succeeded = ok; this.stage = message; clearInterval(this.timer); if (this.dismissed) return; this.render();
       this.action.disabled = false; this.action.setText('完成'); this.action.classList.remove('install-cancel');
     }
     onClose() { clearInterval(this.timer); this.contentEl.empty(); }
   };
 }
 async function install(plugin, options, context) {
-  if (plugin._dshInstalling) { context.notice('DSH Web 安装正在进行中...'); return; }
+  if (plugin._dshInstalling) { context.notice(plugin._dshCleaning ? '上次安装正在后台清理，请稍后重试。' : 'DSH Web 安装正在进行中...'); return; }
   plugin._dshInstalling = true;
   const controller = new AbortController();
-  const modal = plugin._createDshInstallModal(() => controller.abort()); modal.open();
+  const modal = plugin._createDshInstallModal(() => { plugin._dshCleaning = true; controller.abort(); context.notice('已取消安装，正在后台清理。'); }); modal.open();
   plugin.register?.(() => controller.abort());
   try {
     await context.runInstallation({ script: context.script, cwd: plugin.app.vault.adapter.basePath,
@@ -91,8 +94,11 @@ async function install(plugin, options, context) {
     const url = plugin.readDshWebUrl();
     if (url) { plugin.settings.dshWebInstalled = true; plugin.settings.dshWebUrl = url; await plugin.saveSettings(); }
     modal.finish(true, '安装完成，DSH Web 已就绪。');
+    if (modal.dismissed) context.notice('安装已完成，DSH Web 已就绪。');
   } catch (error) {
-    modal.finish(false, error.name === 'AbortError' ? '安装已取消，本次产生的文件已清理。' : error.message);
-  } finally { plugin._dshInstalling = false; }
+    const message = error.name === 'AbortError' ? '安装已取消，本次产生的文件已清理。' : error.message;
+    modal.finish(false, message);
+    if (modal.dismissed) context.notice(message);
+  } finally { plugin._dshInstalling = false; plugin._dshCleaning = false; }
 }
 module.exports = { createModal, install, styles };

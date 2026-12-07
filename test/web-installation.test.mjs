@@ -95,3 +95,32 @@ test('concurrent clicks do not start duplicate checks or installers', async () =
   await runtime.openWeb(plugin, () => {}, inspect)
   assert.equal(checks, 1)
 })
+
+test('running service uses a fast on-disk check without launching dsh --version', () => installationFixture(async c => {
+  const state = await runtime.inspectInstallation({ ...c.options, verifyExecutable:false, probe:()=>assert.fail('CLI probe must not run on the open path') })
+  assert.equal(state.cli.installed,true)
+  assert.equal(state.cli.verified,false)
+}))
+
+test('preserves caller PATH and retries nvm when a different Node gives empty output', () => installationFixture(async c => {
+  const bin=path.join(c.home,'.nvm/versions/node/v24.23.0/bin')
+  await fs.mkdir(bin,{recursive:true})
+  const seen=[]
+  const state=await runtime.inspectInstallation({...c.options,platform:'darwin',env:{...c.options.env,PATH:'caller-node'},probe:async(executable,env)=>{
+    seen.push(env.PATH)
+    return env.PATH.startsWith(bin+':')?'0.2.2-rc.5':''
+  }})
+  assert.ok(seen[0].startsWith('caller-node:'))
+  assert.equal(state.cli.installed,true)
+  assert.equal(state.cli.version,'0.2.2-rc.5')
+}))
+
+test('live service opens without a version probe or reinstallation', async () => {
+  const checks=[],calls=[]
+  const plugin={settings:{},saveSettings:async()=>{},readDshWebUrl:()=> 'http://127.0.0.1:30890/?token=fixture',isDshWebRunning:async()=>true,openInDshWebViewer:async()=>calls.push('open'),installDshWeb:()=>assert.fail('must not reinstall')}
+  await runtime.openWeb(plugin,()=>assert.fail('must not show repair notice'),async options=>{
+    checks.push(options);assert.equal(options.verifyExecutable,false)
+    return {cli:{installed:true,verified:false},connector:{installed:true}}
+  })
+  assert.equal(checks.length,1);assert.deepEqual(calls,['open'])
+})
