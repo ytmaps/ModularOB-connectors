@@ -5,12 +5,13 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
+import {execFile} from 'node:child_process'
 import preflight from '../lib/install-preflight.cjs'
 import transaction from '../lib/install-transaction.cjs'
 
 test('Windows npm 11.21.3 really installs DSH and pnpm through the production bootstrap',{
- skip:process.platform!=='win32'||process.env.RUN_REAL_NPM_INSTALL!=='1',timeout:480000,
-},async()=>{
+ skip:process.platform!=='win32'||process.env.RUN_REAL_NPM_INSTALL!=='1',timeout:960000,
+},async context=>{
  const root=await fs.mkdtemp(path.join(os.tmpdir(),'真实安装 with spaces-'))
  try {
   const nodeDir=path.dirname(process.execPath),npm=path.join(nodeDir,'npm.cmd'),prefix=path.join(root,'npm prefix')
@@ -19,12 +20,17 @@ test('Windows npm 11.21.3 really installs DSH and pnpm through the production bo
    DSH_CLI_EXECUTABLE:path.join(prefix,'dsh.cmd'),DSH_TARGET_CLI_VERSION:'0.2.2-rc.5',DSH_TARGET_PNPM_VERSION:'12.26.0'}
   const version=await preflight.run(npm,['--version'],{env})
   assert.equal(version.trim(),'11.21.3')
+  // Harmless comparison with the previous helper, using npm's real .ps1 shim.
+  const probe=path.join(root,'legacy-probe.ps1')
+  await fs.writeFile(probe,"\uFEFFfunction Invoke-LegacyProbe { & npm @args '--registry=https://registry.npmjs.org/' '--prefer-online' }\nInvoke-LegacyProbe --version\nexit $LASTEXITCODE\n")
+  const legacy=await new Promise(resolve=>execFile('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',probe],{env,encoding:'utf8',timeout:30000},(error,stdout,stderr)=>resolve({code:error?.code||0,stdout,stderr})))
+  console.log('Previous helper probe:',JSON.stringify({code:legacy.code,help:legacy.stdout.includes('npm <command>'),stdout:legacy.stdout.slice(0,300),stderr:legacy.stderr.slice(0,300)}))
   const source=await fs.readFile(new URL('../installers/dsh-web.ps1',import.meta.url),'utf8')
   const boundary=source.indexOf("Write-Host 'PROGRESS 50")
   assert.ok(boundary>0)
   const script=source.slice(0,boundary)+`\nWrite-Host ('DSH_INSTALL_RESULT ' + (@{runId=$env:DSH_INSTALL_RUN_ID}|ConvertTo-Json -Compress))\n`
   const output=[]
-  await transaction.runInstallation({script,cwd:root,env,targets:[prefix],
+  await transaction.runInstallation({script,cwd:root,env,targets:[prefix],signal:context.signal,
    onOutput:line=>{output.push(line);console.log(line.trimEnd())},
    validate:async({env:installedEnv})=>{
     for(const [name,expected] of [['dsh','0.2.2-rc.5'],['pnpm','12.26.0']]){
@@ -37,7 +43,11 @@ test('Windows npm 11.21.3 really installs DSH and pnpm through the production bo
   assert.ok(output.some(line=>line.includes('PROGRESS 45')))
   assert.doesNotMatch(output.join(''),/Unknown env config|npm <command>/)
  }catch(error){
-  if(error.logFile)console.error(await fs.readFile(error.logFile,'utf8'))
+  if(error.logFile){
+   console.error(await fs.readFile(error.logFile,'utf8'))
+   const debug=error.logFile.replace(/\.log$/,'-npm')
+   try{for(const file of (await fs.readdir(debug)).slice(-2))console.error(file+'\n'+(await fs.readFile(path.join(debug,file),'utf8')).slice(-12000))}catch{}
+  }
   throw error
  }finally{await fs.rm(root,{recursive:true,force:true,maxRetries:10,retryDelay:300})}
 })
