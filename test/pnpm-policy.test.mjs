@@ -67,7 +67,7 @@ for(const spec of ['file:old.tgz','link:../dev','github:someone/plugin']) {
 }
 
 test('both standalone installers embed the current shared policy editor',async()=>{
-  const expected=await fs.readFile(new URL('../lib/pnpm-policy.cjs',import.meta.url),'utf8')
+  const expected=(await fs.readFile(new URL('../lib/pnpm-policy.cjs',import.meta.url),'utf8')).replace(/\r\n/g,'\n')
   for(const name of ['dsh-web.sh','dsh-web.ps1']) {
     const source=await fs.readFile(new URL('../installers/'+name,import.meta.url),'utf8')
     const encoded=source.match(/const PNPM_POLICY_B64 = "([^"]+)";/)[1]

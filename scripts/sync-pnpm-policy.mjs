@@ -1,6 +1,7 @@
 // Both standalone installers carry exactly the same editor as the npm package.
 import fs from 'node:fs'
-const encoded = fs.readFileSync(new URL('../lib/pnpm-policy.cjs', import.meta.url)).toString('base64')
+const source = fs.readFileSync(new URL('../lib/pnpm-policy.cjs', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
+const encoded = Buffer.from(source).toString('base64')
 for (const filename of ['dsh-web.sh', 'dsh-web.ps1']) {
   const file = new URL('../installers/' + filename, import.meta.url)
   const original = fs.readFileSync(file, 'utf8')
