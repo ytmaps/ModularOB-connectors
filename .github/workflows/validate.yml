@@ -30,4 +30,23 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node --test --test-concurrency=1 test/installer-windows.test.mjs test/installer-windows-flow.test.mjs test/install-preflight.test.mjs test/install-transaction.test.mjs test/web-service.test.mjs test/pnpm-policy.test.mjs test/cli-inline-runtime.test.mjs
+      - run: node --test --test-concurrency=1 test/installer-windows.test.mjs test/installer-windows-flow.test.mjs test/install-preflight.test.mjs test/install-transaction.test.mjs test/install-tool-env.test.mjs test/web-service.test.mjs test/pnpm-policy.test.mjs test/cli-inline-runtime.test.mjs
+
+  windows-real-npm:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Reproduce the reported npm version
+        shell: pwsh
+        run: |
+          $nodeDir = Split-Path (Get-Command node).Source
+          npm.cmd install -g --prefix "$nodeDir" npm@11.21.3 --registry=https://registry.npmjs.org/ --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & (Join-Path $nodeDir 'npm.cmd') --version
+      - run: node --test test/installer-windows-npm-real.test.mjs
+        env:
+          RUN_REAL_NPM_INSTALL: '1'

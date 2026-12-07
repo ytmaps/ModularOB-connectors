@@ -18,7 +18,7 @@ for (const mode of ['success', 'query-failed', 'install-failed', 'version-mismat
       const policyFile=path.join(dshHome,'profiles/web/pnpm-workspace.yaml')
       await fs.writeFile(policyFile,'minimumReleaseAge: 1440\nminimumReleaseAgeExclude:\n  - another-trusted-plugin@1.0.0\n')
       const mocks = String.raw`
-function npm {
+function npm.cmd {
   Add-Content -Path $env:CALLS -Value ('npm ' + ($args -join ' '))
   $global:LASTEXITCODE = 0
   if ($args[0] -eq 'config') { $env:TEST_BIN; return }

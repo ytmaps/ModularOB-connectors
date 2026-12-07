@@ -24,11 +24,15 @@ for(const mode of ['success','noop','bad-auth','syntax-error'])test(`Windows pro
   const cli=path.join(bin,'fixture-cli.cjs'),calls=path.join(root,'calls.jsonl'),viewer=path.join(root,'viewer-opened')
   const command=(name)=>`@echo off\r\n"%~dp0node.exe" "%~dp0fixture-cli.cjs" ${name} %*\r\nexit /b %errorlevel%\r\n`
   for(const name of ['npm','pnpm','obsidian'])await fs.writeFile(path.join(bin,name+'.cmd'),command(name))
+  // PowerShell prefers .ps1 for an unqualified npm invocation. That path must
+  // never be used by the installer, including calls made inside its function.
+  await fs.writeFile(path.join(bin,'npm.ps1'),'& "$PSScriptRoot/node.exe" "$PSScriptRoot/fixture-cli.cjs" npm.ps1 @args\nexit 1\n')
   await fs.writeFile(cli,`
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const [tool,...args]=process.argv.slice(2),env=process.env;
 fs.appendFileSync(env.FIXTURE_CALLS,JSON.stringify({tool,args})+'\\n');
-if(tool==='npm') {
+if(tool==='npm.ps1'){console.log('npm <command>');process.exitCode=1;}
+else if(tool==='npm') {
  if(args[0]==='--version')console.log('11.0.0');
  else if(args[0]==='config')console.log(env.FIXTURE_BIN);
  else if(args[0]==='view')console.log(JSON.stringify(args.includes('engines.node')?'>=24.9.0':args[1].startsWith('@deepseek-ai/dsh')?'0.2.2-rc.5':args[1].startsWith('pnpm')?'12.26.0':'0.6.14'));
@@ -80,6 +84,8 @@ else if(tool==='obsidian') {
    assert.ok(progress.some(p=>p.percent===50));assert.ok(progress.some(p=>p.percent===75));assert.ok(progress.some(p=>p.percent===92))
    const operations=(await fs.readFile(calls,'utf8')).trim().split('\n').map(JSON.parse)
    assert.ok(operations.some(o=>o.tool==='npm'&&o.args[0]==='install'))
+   assert.equal(operations.some(o=>o.tool==='npm.ps1'),false,'PowerShell shim must not reparse the install arguments')
+   assert.ok(operations.some(o=>o.tool==='npm'&&o.args.includes('--allow-scripts=pnpm,@deepseek-ai/dsh-subprocess-local,koffi,node-pty,protobufjs')))
    assert.ok(operations.some(o=>o.tool==='dsh'&&o.args[0]==='plugin'))
    assert.ok(operations.some(o=>o.tool==='obsidian'&&o.args.includes('web')))
    await service.stop(runtime)

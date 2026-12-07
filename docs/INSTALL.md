@@ -19,6 +19,8 @@ A healthy existing service still opens directly. A first installation is labelle
 
 Windows executes a UTF-8 BOM `.ps1` file with `-NoProfile -NonInteractive -ExecutionPolicy Bypass -File`, not interactive standard-input parsing. Installation requires a fresh execution receipt, the expected installed package versions, a runnable DSH CLI and an authenticated service on 30890. Missing or failed verification rolls back installation-owned files even if the script exits zero. Service readiness and opening the Obsidian page are separate results; a page-opening failure does not trigger a browser fallback or pretend the page opened.
 
+Installer revision `web-setup-20261208.1` explicitly uses the checked `npm.cmd` on Windows, avoiding npm PowerShell shim argument loss. npm and pnpm use separate temporary cache settings. Failures keep the original npm error in the installation message and retain redacted npm debug files beside the main installation log in `~/.dsh/logs/web-install/<runId>-npm/` (`%USERPROFILE%\.dsh\logs\web-install` on Windows). Updating the npm connector alone does not update the installer embedded in CLI Commander; apply the current installer patch and reload CLI Commander.
+
 Installation diagnostics remain under `$DSH_HOME/logs/web-install` (default `~/.dsh/logs/web-install`), separate from the server's `web.log`. The error dialog offers **复制诊断** and the log path. Launch tokens are redacted. Cancelling still closes the dialog immediately while process cleanup and rollback finish in the background.
 
 ## Later plugin installations / 后续安装其他插件
