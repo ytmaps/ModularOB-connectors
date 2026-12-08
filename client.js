@@ -78,13 +78,18 @@ function modularobAppearanceController(win, callApi) {
   const render = () => {
     if (applying || !snapshot || !runtime) return;
     const config = effective(), mode = runtime.getTheme().active.colorScheme, tokens = {};
-    workspaceActive = !!(snapshot.connectorEnabled && workspace?.enabled && typeof runtime.overrideTokens === 'function' && snapshot.fields.every(field => config[mode][field.id] === ''));
+    // Only page/sidebar colors opt out of the workspace backdrop. Customizing
+    // a control keeps the backdrop active and overrides that field below.
+    workspaceActive = !!(snapshot.connectorEnabled && workspace?.enabled && typeof runtime.overrideTokens === 'function' && ['canvas', 'sidebar'].every(field => config[mode][field] === ''));
     win.document.documentElement?.toggleAttribute('data-dsoc-workspace-background', workspaceActive);
     if (workspaceActive) {
       // Web paints the sidebar fill twice (column + root), while macOS uses a
       // single tint. An 8% wash stays subtle even when both layers composite
       // (~15%), instead of doubling the host's much stronger card opacity.
-      const values = { canvas: 'transparent', input: workspace.surface, bubble: workspace.surface, sidebar: modularobWorkspaceSurface(workspace.surface, 0.08), card: workspace.surface };
+      // Interactive surfaces must hide the image/text behind them. Keep the
+      // host surface RGB, but remove its alpha only for these three fields.
+      const solid = modularobWorkspaceSurface(workspace.surface, 1);
+      const values = { canvas: 'transparent', input: solid, bubble: workspace.surface, sidebar: modularobWorkspaceSurface(workspace.surface, 0.08), dialog: solid, menu: solid, card: workspace.surface };
       for (const field of snapshot.fields) if (values[field.id]) {
         for (const name of field.tokens) tokens[name] = { light: values[field.id], dark: values[field.id] };
         for (const name of field.clear || []) tokens[name] = { light: 'transparent', dark: 'transparent' };

@@ -1,6 +1,6 @@
 # Packaging and distribution
 
-Current release: **0.6.14**. Installation and updates use npm official latest. This release persists the connector's per-profile pnpm release-age exemption so it does not block later plugin installations, and adds safe DSH Web restart and repair controls in CLI Commander. Immediate cancellation with background cleanup and the four-step progress interface are retained.
+Current release: **0.6.15**. Installation and updates use npm official latest. With an Obsidian workspace image, default message inputs, dialogs and menus now use opaque surface colors. Customizing a control, message bubble or settings card preserves the page/sidebar backdrop; only explicit page/sidebar colors opt out of that adaptation. Light/dark mode, per-field opacity and autosave retain their existing behavior.
 
 GitHub hosts source code and Git tags. npm official is the only connector distribution and update channel; GitHub Release assets and source archives are not installation inputs.
 

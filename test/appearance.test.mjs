@@ -202,7 +202,7 @@ test('default preset clears custom palettes, restores base surface defaults and 
   } finally {h.controller.stop()}
 })
 
-test('workspace background is transient, mode-specific, and yields to even transparent custom colors',async()=>{
+test('workspace background is transient, mode-specific, and yields to explicit page/sidebar colors',async()=>{
   const h=await setupController()
   const bridge=h.win.__modularobWorkspaceBackground
   const state={enabled:true,surface:'rgba(\n252,252,252,0.4\n)'}
@@ -213,21 +213,34 @@ test('workspace background is transient, mode-specific, and yields to even trans
     const requests=h.requests.length
     assert.equal(bridge.update(state),true)
     assert.equal(h.layer().tokens['--dsw-alias-bg-base'].light,'transparent')
-    assert.equal(h.layer().tokens['--dsw-specific-input-major'].light,'rgba(252, 252, 252, 0.4)')
+    for(const field of FIELDS.filter(f=>['input','dialog','menu'].includes(f.id)))for(const token of field.tokens)assert.equal(h.layer().tokens[token].light,'rgba(252, 252, 252, 1)',token)
     assert.equal(h.layer().tokens['--dsw-specific-sidebar-fill'].light,'rgba(252, 252, 252, 0.08)')
     assert.equal(h.layer().tokens['--dsw-specific-sidebar-tint'].light,'rgba(252, 252, 252, 0.08)')
     assert.equal(h.layer().tokens['--dsw-specific-sidebar-wash-top'].light,'transparent')
-    assert.equal(h.layer().tokens['--dsw-alias-bg-layer-2'],undefined)
+    assert.equal(h.layer().tokens['--dsw-specific-bubble'].light,'rgba(252, 252, 252, 0.4)')
+    assert.equal(h.layer().tokens['--dsw-alias-settings-card-fill'].light,'rgba(252, 252, 252, 0.4)')
     assert.equal(h.requests.length,requests)
     assert.deepEqual(h.snapshot().appearance,defaultAppearance())
+    h.mode('dark');bridge.update({enabled:true,surface:'rgba(35, 40, 45, 0.3)'})
+    for(const field of FIELDS.filter(f=>['input','dialog','menu'].includes(f.id)))for(const token of field.tokens)assert.equal(h.layer().tokens[token].dark,'rgba(35, 40, 45, 1)',token)
+    assert.equal(h.layer().tokens['--dsw-specific-bubble'].dark,'rgba(35, 40, 45, 0.3)')
+    assert.equal(h.layer().tokens['--dsw-specific-sidebar-fill'].dark,'rgba(35, 40, 45, 0.08)')
+    h.mode('light');bridge.update(state)
     h.controller.edit([{mode:'dark',field:'canvas',value:'#11223300'}])
     h.mode('dark');assert.equal(bridge.update(state),false)
     assert.equal(h.layer().tokens['--dsw-alias-bg-base'].dark,'#11223300')
+    h.controller.edit([{mode:'dark',field:'canvas',value:''},{mode:'dark',field:'sidebar',value:'#22334480'}])
+    assert.equal(bridge.update(state),false)
+    assert.equal(h.layer().tokens['--dsw-specific-sidebar-fill'].dark,'#22334480')
+    h.controller.edit([{mode:'dark',field:'sidebar',value:''}])
+    assert.equal(bridge.update(state),true)
     h.mode('light');assert.equal(bridge.update(state),true)
     bridge.update({enabled:true,surface:'rgba(20, 30, 40, 0.9)'})
     assert.equal(h.layer().tokens['--dsw-specific-sidebar-fill'].light,'rgba(20, 30, 40, 0.08)')
+    for(const field of FIELDS.filter(f=>['input','dialog','menu'].includes(f.id)))for(const token of field.tokens)assert.equal(h.layer().tokens[token].light,'rgba(20, 30, 40, 1)',token)
     assert.equal(bridge.update({enabled:false,surface:state.surface}),false)
     assert.equal(h.layer().tokens['--dsw-alias-bg-base'].light,'#f6f5f2')
+    for(const field of FIELDS.filter(f=>['input','dialog','menu'].includes(f.id)))for(const token of field.tokens)assert.equal(h.layer().tokens[token],undefined,token)
     assert.equal(bridge.update({enabled:true,surface:'red;display:none'}),false)
     bridge.update(state);h.source().onmessage({data:JSON.stringify({...h.snapshot(),connectorEnabled:false})})
     assert.equal(bridge.update(state),false);assert.equal(h.layer(),null)
@@ -235,4 +248,36 @@ test('workspace background is transient, mode-specific, and yields to even trans
   } finally {h.controller.stop()}
   assert.equal(h.win.__modularobWorkspaceBackground,undefined)
   assert.equal(bridge.update(state),false)
+})
+
+test('custom control colors keep workspace transparency through edits, saves and mode changes',async()=>{
+  const h=await setupController(),bridge=h.win.__modularobWorkspaceBackground
+  const state={enabled:true,surface:'rgba(252, 252, 252, 0.4)'}
+  const colors={input:'#123456',dialog:'#234567',menu:'#34567880',bubble:'#45678940',card:'#56789a'}
+  const backdrop=mode=>{
+    assert.equal(bridge.update(state),true)
+    assert.equal(h.layer().tokens['--dsw-alias-bg-base'][mode],'transparent')
+    assert.equal(h.layer().tokens['--dsw-specific-sidebar-fill'][mode],'rgba(252, 252, 252, 0.08)')
+    assert.equal(h.layer().tokens['--dsw-specific-sidebar-wash-top'][mode],'transparent')
+  }
+  try{
+    h.controller.edit(['light','dark'].flatMap(mode=>FIELDS.map(f=>({mode,field:f.id,value:''}))))
+    await h.flush()
+    for(const mode of ['light','dark']){
+      h.mode(mode);backdrop(mode)
+      for(const [field,value]of Object.entries(colors)){
+        h.controller.edit([{mode,field,value}]);backdrop(mode)
+        for(const token of FIELDS.find(f=>f.id===field).tokens)assert.equal(h.layer().tokens[token][mode],value)
+        await h.flush();backdrop(mode)
+        assert.equal(h.snapshot().appearance[mode][field],value)
+      }
+      for(const [field,value]of Object.entries(colors))for(const token of FIELDS.find(f=>f.id===field).tokens)assert.equal(h.layer().tokens[token][mode],value)
+    }
+    h.mode('light');backdrop('light')
+    h.controller.edit(Object.keys(colors).map(field=>({mode:'light',field,value:''})))
+    backdrop('light')
+    for(const field of FIELDS.filter(f=>['input','dialog','menu'].includes(f.id)))for(const token of field.tokens)assert.equal(h.layer().tokens[token].light,'rgba(252, 252, 252, 1)')
+    assert.equal(h.layer().tokens['--dsw-specific-bubble'].light,state.surface)
+    assert.equal(h.layer().tokens['--dsw-alias-settings-card-fill'].light,state.surface)
+  }finally{h.controller.stop()}
 })

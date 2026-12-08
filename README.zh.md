@@ -4,7 +4,7 @@
 
 [![npm 版本](https://img.shields.io/npm/v/modularob-connectors)](https://www.npmjs.com/package/modularob-connectors)
 
-当前版本：**0.6.14**。
+当前版本：**0.6.15**。
 
 只做三件事：
 
