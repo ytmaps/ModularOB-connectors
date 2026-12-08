@@ -11,7 +11,7 @@ async function fixture(run) {
   const calls=[],checks=[]
   const plugin={app:{vault:{getName:()=> '测试 vault',adapter:{basePath:root}}}}
   const runtime={checkPort:async()=>({ok:true,detail:'30890 available'})}
-  const candidates={node:[path.join(root,'node')],npm:[path.join(root,'npm')],obsidian:[path.join(root,'obsidian')]}
+  const candidates={node:[path.join(root,'node')],npm:[path.join(root,'npm')],obsidian:[path.join(root,'obsidian')],pnpm:[]}
   const manifests={
    '@deepseek-ai/dsh':{name:'@deepseek-ai/dsh',version:'0.2.2-rc.5',engines:{node:'>=24.9.0'}},
    'modularob-connectors':{name:'modularob-connectors',version:'0.6.14',engines:{node:'>=22.19.0'},dsh:{bundle:true}},
@@ -32,7 +32,24 @@ test('preflight checks external runtime, installer, current-vault IPC, official 
  assert.equal(plan.targets.connector,'0.6.14');assert.equal(plan.env.DSH_TARGET_CLI_VERSION,'0.2.2-rc.5')
  assert.ok(plan.env.PATH.startsWith(c.root+path.delimiter))
  assert.ok(c.calls.some(call=>call.args.includes('vault=测试 vault')&&call.args.includes('info=path')))
- assert.equal(c.checks.filter(c=>c.status==='passed').length,5)
+ assert.equal(c.checks.filter(c=>c.status==='passed').length,6)
+}))
+test('repair reuses compatible tools and plans a backed-up rebuild for a retired store',()=>fixture(async c=>{
+ const profile=path.join(c.root,'.dsh/profiles/web');await fs.mkdir(path.join(profile,'node_modules'),{recursive:true})
+ const old=path.join(c.root,'dsh-install-transaction-retired/pnpm-store/v11'),stable=path.join(c.root,'stable-store/v11')
+ await fs.writeFile(path.join(profile,'node_modules/.modules.yaml'),JSON.stringify({storeDir:old}))
+ c.runtime.inspectInstallation=async()=>({cli:{installed:true,version:'0.2.1'}})
+ c.candidates.pnpm=[path.join(c.root,'pnpm')]
+ const execute=c.options.execute;c.options.execute=(cmd,args,options)=>cmd===c.candidates.pnpm[0]?Promise.resolve(args[0]==='store'?stable:'12.23.0'):execute(cmd,args,options)
+ const requests=[];c.options.readMetadata=async(name,{version})=>{requests.push({name,version});return {...c.manifests[name],version:version==='latest'?c.manifests[name].version:version}}
+ const plan=await preflight.preflight(c.plugin,c.runtime,c.options)
+ assert.equal(plan.targets.dsh,'0.2.1');assert.equal(plan.targets.pnpm,'12.23.0');assert.equal(plan.rebuildProfile,true);assert.equal(plan.modifyTools,false)
+ assert.equal(requests.find(r=>r.name==='modularob-connectors').version,'latest')
+ assert.equal(c.calls.some(call=>call.args[0]==='install'),false)
+ await fs.writeFile(path.join(profile,'node_modules/.modules.yaml'),`storeDir: '${stable}'\n`)
+ assert.equal((await preflight.preflight(c.plugin,c.runtime,c.options)).rebuildProfile,false)
+ c.options.updateDsh=true
+ assert.equal((await preflight.preflight(c.plugin,c.runtime,c.options)).targets.dsh,c.manifests['@deepseek-ai/dsh'].version)
 }))
 test('Node 22 fails before metadata lookups or any installation',()=>fixture(async c=>{
  c.options.execute=async()=> 'v22.19.0';c.options.readMetadata=()=>assert.fail('must not resolve/install packages')

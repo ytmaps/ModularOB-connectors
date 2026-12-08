@@ -53,7 +53,7 @@ function dsh {
       await fs.writeFile(script, '\ufeff' + mocks + source)
       const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script], {
         encoding: 'utf8', timeout: 30000,
-        env: { ...process.env, DSH_HOME: dshHome, CALLS: log, MODE: mode, DSH_UPDATE: '0', TEST_BIN: dir,DSH_CLI_EXECUTABLE:'dsh' },
+        env: { ...process.env, DSH_HOME: dshHome, CALLS: log, MODE: mode, DSH_UPDATE: '0', TEST_BIN: dir,DSH_CLI_EXECUTABLE:'dsh',DSH_PNPM_EXECUTABLE:'pnpm' },
       })
       const calls = await fs.readFile(log, 'utf8')
       assert.doesNotMatch(calls, /github:|npmmirror|prefer-offline/)

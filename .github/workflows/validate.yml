@@ -51,3 +51,22 @@ jobs:
         env:
           RUN_REAL_NPM_INSTALL: '1'
           npm_config_loglevel: http
+
+  profile-repair:
+    strategy:
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - if: runner.os != 'Windows'
+        run: npm install -g pnpm@12.26.0 --registry=https://registry.npmjs.org/
+      - if: runner.os == 'Windows'
+        run: npm.cmd install -g pnpm@12.26.0 --registry=https://registry.npmjs.org/
+      - run: node --test --test-concurrency=1 test/profile-repair-integration.test.mjs
+        env:
+          RUN_PROFILE_REPAIR_INTEGRATION: '1'

@@ -59,7 +59,12 @@ replaceMethod('    async installDshWeb(', '    async onload()', `    _createDshI
             revision: MODULAROB_INSTALL_PREFLIGHT.INSTALLER_REVISION,
             preflight: options => MODULAROB_INSTALL_PREFLIGHT.preflight(this,MODULAROB_DSH_WEB_RUNTIME,options),
             validate: (plan,info) => MODULAROB_INSTALL_PREFLIGHT.verify(MODULAROB_DSH_WEB_RUNTIME,plan,{...info,identify:MODULAROB_WEB_SERVICE.identify}),
-            beforeInstall: signal => MODULAROB_WEB_SERVICE.stop(MODULAROB_DSH_WEB_RUNTIME, {signal}),
+            beforeInstall: signal => MODULAROB_WEB_SERVICE.stop(MODULAROB_DSH_WEB_RUNTIME, {signal,allowInstallLock:true}),
+            restoreService: async () => {
+                const url = await MODULAROB_WEB_SERVICE.start(MODULAROB_DSH_WEB_RUNTIME);
+                await MODULAROB_WEB_SERVICE.record(MODULAROB_DSH_WEB_RUNTIME);
+                await MODULAROB_DSH_WEB_RUNTIME.reuseViewer(this.app,url,{forceReload:true});
+            },
             onReady: async (result,plan) => {
                 await MODULAROB_WEB_SERVICE.record(MODULAROB_DSH_WEB_RUNTIME);
                 this._modularobServiceHintShown=false;

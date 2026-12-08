@@ -113,14 +113,16 @@ async function install(plugin, options, context) {
   plugin.register?.(() => controller.abort());
   try {
     if(typeof context.preflight!=='function'||typeof context.validate!=='function')throw Error('安装器缺少前置检测或验收模块，请更新 CLI Commander。');
-    const plan=await context.preflight({signal:controller.signal,onCheck:check=>modal.setCheck?.(check)});
+    const plan=await context.preflight({signal:controller.signal,updateDsh:options.updateDsh===true,onCheck:check=>modal.setCheck?.(check)});
     if(controller.signal.aborted){const error=Error('安装已取消。');error.name='AbortError';throw error;}
     modal.setProgress?.(3,'环境检测通过，检查现有服务');
-    if (context.beforeInstall) await context.beforeInstall(controller.signal);
-    if (controller.signal.aborted) { const error=new Error('安装已取消。'); error.name='AbortError'; throw error; }
-    modal.setProgress?.(4,'环境检测通过，准备安装');
+    modal.setProgress?.(3,'环境检测通过，准备回滚备份');
     const result=await context.runInstallation({ script: context.script, cwd: plugin.app.vault.adapter.basePath,
-      env: { ...plan.env, DSH_UPDATE: options.updateDsh ? '1' : '0', DSH_NO_OPEN: '1', DSH_VAULT_PATH: plugin.app.vault.adapter.basePath }, signal: controller.signal,
+      env: { ...plan.env, DSH_UPDATE: options.updateDsh ? '1' : '0', DSH_REUSE_TOOLS:plan.modifyTools===false?'1':'0', DSH_NO_OPEN: '1', DSH_VAULT_PATH: plugin.app.vault.adapter.basePath }, signal: controller.signal,
+      includeToolPrefix:plan.modifyTools!==false,
+      rebuildProfile:plan.rebuildProfile===true,
+      beforeInstall:async signal=>{modal.setProgress?.(4,'备份完成，检查并停止现有服务');return context.beforeInstall?.(signal)},
+      restoreService:context.restoreService,
       validate: async info=>{modal.setProgress?.(92,'验证安装文件及 DSH Web 服务');return context.validate(plan,info)},
       onOutput: line => { const progress = line.match(/^PROGRESS\s+(\d+)\s+(.*)/); if (progress) modal.setProgress(Number(progress[1]), progress[2]); },
     });
@@ -133,8 +135,8 @@ async function install(plugin, options, context) {
     modal.finish(true, '安装完成，DSH Web 已就绪。');
     if (modal.dismissed) context.notice('安装已完成，DSH Web 已就绪。');
   } catch (error) {
-    const message = error.name === 'AbortError' ? '安装已取消，本次产生的文件已清理。' : error.message+(error.logFile?'\n安装日志：'+error.logFile:'');
-    modal.setDiagnostic?.(message+'\n'+JSON.stringify(error.checks||[],null,2));
+    const message = error.name === 'AbortError'&&!error.serviceRestoreFailed ? '安装已取消，本次产生的文件已清理。' : error.message+(error.logFile?'\n安装日志：'+error.logFile:'');
+    modal.setDiagnostic?.(message+'\n'+(error.diagnosticFiles||[]).join('\n')+'\n'+JSON.stringify(error.checks||[],null,2));
     modal.finish(false, message);
     if (modal.dismissed) context.notice(message);
   } finally { plugin._dshInstalling = false; plugin._dshCleaning = false; }

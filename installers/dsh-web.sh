@@ -40,25 +40,29 @@ DSH_CMD="${DSH_CLI_EXECUTABLE:-$HOME/.npm-global/bin/dsh}"
 echo "PROGRESS 8 安装 DSH CLI / pnpm（首次可能较慢）"
 # 2. install/update DSH CLI + pnpm
 if [ ! -x "$DSH_CMD" ] || [ "$("$DSH_CMD" --version 2>/dev/null || true)" != "$DSH_VERSION" ] || [ "${DSH_UPDATE:-0}" = "1" ]; then
+  [ "${DSH_REUSE_TOOLS:-0}" != '1' ] || { echo 'ERROR: DSH CLI 自检测后发生变化，请重新检测后重试'; exit 1; }
   echo "Installing/updating @deepseek-ai/dsh and pnpm..."
   npm_official install -g --prefix "$HOME/.npm-global" \
     --no-audit --no-fund \
     --allow-scripts=pnpm,@deepseek-ai/dsh-subprocess-local,koffi,node-pty,protobufjs \
     "@deepseek-ai/dsh@$DSH_VERSION" "pnpm@$PNPM_VERSION"
 fi
-# This flag is supported starting with pnpm 12.23; keep the global tool current.
-if ! command -v pnpm >/dev/null 2>&1 || ! node -e '
+# Reuse a compatible pnpm; repair must not change an existing profile's store.
+PNPM_CMD="${DSH_PNPM_EXECUTABLE:-$(command -v pnpm || true)}"
+if [ -z "$PNPM_CMD" ] || ! node -e '
 const v=process.argv[1].split(".").map(Number);
 process.exit(v[0]>12 || v[0]===12 && v[1]>=23 ? 0 : 1);
-' "$(pnpm --version)"; then
+' "$("$PNPM_CMD" --version 2>/dev/null || true)"; then
+  [ "${DSH_REUSE_TOOLS:-0}" != '1' ] || { echo 'ERROR: pnpm 自检测后发生变化，请重新检测后重试'; exit 1; }
   npm_official install -g --prefix "$HOME/.npm-global" \
     --no-audit --no-fund --allow-scripts=pnpm "pnpm@$PNPM_VERSION"
+  PNPM_CMD="$HOME/.npm-global/bin/pnpm"
 fi
 [ "$("$DSH_CMD" --version)" = "$DSH_VERSION" ] || { echo 'ERROR: DSH CLI 安装后版本验证失败'; exit 1; }
-node -e 'const v=process.argv[1].split(".").map(Number);if(v.length!==3||v.some(x=>!Number.isFinite(x))||v[0]<12||v[0]===12&&v[1]<23)throw Error("pnpm installation verification failed");' "$(pnpm --version)"
+node -e 'const v=process.argv[1].split(".").map(Number);if(v.length!==3||v.some(x=>!Number.isFinite(x))||v[0]<12||v[0]===12&&v[1]<23)throw Error("pnpm installation verification failed");' "$("$PNPM_CMD" --version)"
 
 echo "PROGRESS 45 DSH CLI 已就绪"
-export PATH="${DSH_NODE_DIR:+$DSH_NODE_DIR:}$HOME/.npm-global/bin:$PATH"
+export PATH="$(dirname "$PNPM_CMD"):${DSH_NODE_DIR:+$DSH_NODE_DIR:}$HOME/.npm-global/bin:$PATH"
 
 echo "PROGRESS 50 安装 ModularOB Connectors"
 # Resolve official latest once, then install and verify that exact version.

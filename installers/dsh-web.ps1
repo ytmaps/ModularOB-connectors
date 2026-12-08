@@ -61,25 +61,38 @@ if (Get-Command $dshCommand -ErrorAction SilentlyContinue) {
   $dshReady = $LASTEXITCODE -eq 0 -and $installedDshVersion -eq $dshVersion
 }
 if ((-not $dshReady) -or ($env:DSH_UPDATE -eq '1')) {
+  if ($env:DSH_REUSE_TOOLS -eq '1') { throw 'DSH CLI changed after preflight; retry the checks' }
   Write-Host 'Installing/updating @deepseek-ai/dsh and pnpm...'
   Invoke-NpmInstall install -g --no-audit --no-fund `
     '--allow-scripts=pnpm,@deepseek-ai/dsh-subprocess-local,koffi,node-pty,protobufjs' `
     "@deepseek-ai/dsh@$dshVersion" "pnpm@$pnpmTarget"
 }
 $pnpmReady = $false
-if (Get-Command pnpm -ErrorAction SilentlyContinue) {
-  $pnpmVersion = (& pnpm --version | Out-String).Trim()
+function Resolve-PnpmCommand {
+  foreach ($candidate in @($env:DSH_PNPM_EXECUTABLE, (Join-Path $npmBin 'pnpm.cmd'), 'pnpm.cmd', 'pnpm')) {
+    if (-not $candidate) { continue }
+    $info = Get-Command $candidate -ErrorAction SilentlyContinue
+    if ($info) { if ($info.Source) { return $info.Source } else { return $info.Name } }
+  }
+  return ''
+}
+$pnpmCommand = Resolve-PnpmCommand
+if ($pnpmCommand) {
+  $pnpmVersion = (& $pnpmCommand --version | Out-String).Trim()
   $pnpmParts = $pnpmVersion -split '\.'
   $pnpmReady = $pnpmVersion -match '^\d+\.\d+\.\d+$' -and (([int]$pnpmParts[0] -gt 12) -or (([int]$pnpmParts[0] -eq 12) -and ([int]$pnpmParts[1] -ge 23)))
 }
 if (-not $pnpmReady) {
+  if ($env:DSH_REUSE_TOOLS -eq '1') { throw 'pnpm changed after preflight; retry the checks' }
   Invoke-NpmInstall install -g --no-audit --no-fund --allow-scripts=pnpm "pnpm@$pnpmTarget"
+  $pnpmCommand = Resolve-PnpmCommand
 }
 $installedDshVersion = (& $dshCommand --version | Out-String).Trim()
 if ($LASTEXITCODE -ne 0 -or $installedDshVersion -ne $dshVersion) { throw 'DSH CLI installation version mismatch' }
-$verifiedPnpm = (& pnpm --version | Out-String).Trim()
+$verifiedPnpm = (& $pnpmCommand --version | Out-String).Trim()
 if ($LASTEXITCODE -ne 0 -or $verifiedPnpm -notmatch '^\d+\.\d+\.\d+$' -or [version]$verifiedPnpm -lt [version]'12.23.0') { throw 'pnpm installation verification failed' }
 Write-Host 'PROGRESS 45 DSH CLI 已就绪'
+if ([IO.Path]::IsPathRooted($pnpmCommand)) { $env:Path = "$(Split-Path $pnpmCommand);$env:Path" }
 
 Write-Host 'PROGRESS 50 安装 ModularOB Connectors'
 # Resolve official latest once, then install and verify that exact version.

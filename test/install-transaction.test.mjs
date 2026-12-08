@@ -5,7 +5,12 @@ import os from 'node:os'
 import path from 'node:path'
 import transaction from '../lib/install-transaction.cjs'
 import ui from '../scripts/install-modal.cjs'
-const flow=overrides=>({script:'',notice(){},preflight:async()=>({env:{...process.env}}),validate:async()=>({url:'http://127.0.0.1:30890/?token=fixture'}),onReady:async()=>true,...overrides})
+const flow=overrides=>{
+ const context={script:'',notice(){},preflight:async()=>({env:{...process.env}}),validate:async()=>({url:'http://127.0.0.1:30890/?token=fixture'}),onReady:async()=>true,...overrides}
+ const run=context.runInstallation
+ if(run)context.runInstallation=async options=>{await options.beforeInstall?.(options.signal);if(options.signal?.aborted)throw Object.assign(Error('cancelled'),{name:'AbortError'});return run(options)}
+ return context
+}
 
 for (const mode of ['cancel', 'failure', 'success']) {
   test(`installation transaction ${mode} restores old files and removes new artifacts`, { timeout: 15000 }, async () => {
@@ -70,6 +75,22 @@ test('installation stops the old service before package mutation and reloads aft
   await ui.install(plugin,{}, flow({preflight:async()=>{calls.push('preflight');return {env:{...process.env}}},beforeInstall:async signal=>{assert.equal(signal.aborted,false);calls.push('stop')},
     runInstallation:async({env,validate})=>{assert.equal(env.DSH_NO_OPEN,'1');calls.push('install');return {value:await validate({})}},onReady:async()=>{calls.push('reload');return true}}))
   assert.deepEqual(calls,['preflight','stop','install','save','reload','finish'])
+})
+
+for(const mode of ['failure','cancel'])test(`transaction backs up before stopping and restores the old service after ${mode}`,async()=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'service-rollback-'))
+ try{
+  const original=path.join(root,'original');await fs.writeFile(original,'keep')
+  let stopped=false,restored=false
+  const controller=new AbortController()
+  await assert.rejects(transaction.runInstallation({script:'',cwd:root,env:{...process.env,DSH_HOME:path.join(root,'state'),TARGET:original},targets:[original],signal:controller.signal,
+   beforeInstall:async()=>{stopped=true;await fs.writeFile(original,'changed-after-snapshot');return true},
+   command:process.execPath,args:['-e',mode==='cancel'?"console.log('PROGRESS 8 active');setInterval(()=>{},1000)":'process.exit(1)'],
+   onOutput:line=>{if(mode==='cancel'&&line.startsWith('PROGRESS'))controller.abort()},
+   restoreService:async()=>{assert.equal(await fs.readFile(original,'utf8'),'keep');restored=true},
+  }),mode==='cancel'?{name:'AbortError'}:/安装失败/)
+  assert.equal(stopped,true);assert.equal(restored,true)
+ }finally{await fs.rm(root,{recursive:true,force:true})}
 })
 
 test('cancelling during ownership verification prevents the package transaction', async () => {
