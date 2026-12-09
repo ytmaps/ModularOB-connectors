@@ -28,6 +28,8 @@ Keep skills/LICENSE and the MIT license. The npm package must contain vendored Y
 
 ## CLI Commander integration
 
+`lib/install-lock.cjs` must be included in patch distributions and embedded before the transaction, preflight and service modules. Use callback replacements when embedding source so PowerShell dollar-quote sequences stay literal. Locks use owner/start/boot identity and track the installer process, never directory age alone. Recovery and release archive the old nonempty lock directory under a token-specific path; retain that archive as a concurrency fence. Test dead owners, PID reuse, live orphan installers, legacy reboot locks, simultaneous claims, old-owner release, and failed transaction cleanup on macOS and Windows.
+
 Maintain installer source here instead of editing Base64 by hand:
 
 ```sh

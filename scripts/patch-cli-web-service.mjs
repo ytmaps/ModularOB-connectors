@@ -5,7 +5,7 @@ export function patchWebService(main) {
   main=main.replace(/        \/\/ BEGIN MODULAROB SERVICE ENTRANCES[\s\S]*?        \/\/ END MODULAROB SERVICE ENTRANCES\n/u,'')
   main=main.replace(/        \/\/ BEGIN MODULAROB SERVICE SETTINGS[\s\S]*?        \/\/ END MODULAROB SERVICE SETTINGS\n/u,'')
   main=main.replace(/    \/\/ BEGIN MODULAROB SERVICE METHODS[\s\S]*?    \/\/ END MODULAROB SERVICE METHODS\n*/u,'')
-  const source=fs.readFileSync(new URL('../lib/web-service.cjs',import.meta.url),'utf8').replace(/^module\.exports = /mu,'return ')
+  const source=fs.readFileSync(new URL('../lib/web-service.cjs',import.meta.url),'utf8').replace(/^module\.exports = /mu,'return ').replace("require('./install-lock.cjs')",'MODULAROB_INSTALL_LOCK')
   const anchor='const DSH_WEB_UNIX_SCRIPT_B64 = '
   if(!main.includes(anchor))throw Error('Missing Web installer anchor')
   main=main.replace(anchor,`// BEGIN MODULAROB WEB SERVICE\nconst MODULAROB_WEB_SERVICE = (() => {\n${source}\n})();\n// END MODULAROB WEB SERVICE\n\n`+anchor)

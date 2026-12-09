@@ -5,6 +5,7 @@ import path from 'node:path'
 import os from 'node:os'
 import {EventEmitter} from 'node:events'
 import service from '../lib/web-service.cjs'
+import installLock from '../lib/install-lock.cjs'
 
 async function fixture(run){
  const root=await fs.mkdtemp(path.join(os.tmpdir(),'dsh-owner-test-'))
@@ -45,8 +46,8 @@ test('cancellation before stop never sends a signal',()=>fixture(async c=>{
  await assert.rejects(service.stop(c.runtime,c.options),{name:'AbortError'});assert.deepEqual(c.kills,[])
 }))
 test('an active install lock refuses lifecycle operations',()=>fixture(async c=>{
- await fs.mkdir(path.join(path.dirname(c.directory),'.web-install.lock'))
- await assert.rejects(service.stop(c.runtime,c.options),/安装或后台清理/)
+ const lease=await installLock.acquire(path.join(path.dirname(c.directory),'.web-install.lock'))
+ try{await assert.rejects(service.stop(c.runtime,c.options),/安装或后台清理/)}finally{await lease.release()}
  assert.deepEqual(c.kills,[])
 }))
 test('startup saves a fresh URL and PID and records the current installation',()=>fixture(async c=>{
