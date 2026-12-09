@@ -40,8 +40,13 @@ test('a process exiting without cleanup leaves a recoverable lock',()=>fixture(a
 test('PID reuse and a previous system boot do not keep an abandoned lock alive',()=>fixture(async({directory})=>{
  await seed(directory,{owner:{pid:12345,start:'previous-start'}})
  assert.equal((await locks.ensureIdle(directory,{...quiet,inspect:async pid=>({pid,start:'new-start'})})).recovered,true)
- await seed(directory,{boot:{key:'previous-system-boot',at:0},owner:await locks.processIdentity(process.pid)})
+ await seed(directory,{boot:{key:'previous-system-boot',at:0},owner:{pid:process.pid,start:'previous-system-start'}})
  assert.equal((await locks.ensureIdle(directory,quiet)).recovered,true)
+}))
+
+test('a changed boot marker never overrides a matching live process identity',()=>fixture(async({directory})=>{
+ await seed(directory,{boot:{key:'different-clock-or-boot-marker',at:0},owner:await locks.processIdentity(process.pid)})
+ await assert.rejects(locks.ensureIdle(directory,quiet),{code:'DSH_INSTALL_BUSY'})
 }))
 
 test('a live orphaned installer child prevents reclamation after the owner exits',()=>fixture(async({directory})=>{
@@ -51,7 +56,7 @@ test('a live orphaned installer child prevents reclamation after the owner exits
   await seed(directory,{children:[identity]})
   await assert.rejects(locks.ensureIdle(directory,quiet),{code:'DSH_INSTALL_BUSY'})
   assert.ok(await locks.processIdentity(child.pid),'reclamation must not terminate the child')
- }finally{kill(child);await new Promise(resolve=>child.exitCode!==null?resolve():child.once('exit',resolve))}
+ }finally{kill(child);await new Promise(resolve=>child.exitCode!==null||child.signalCode!==null?resolve():child.once('exit',resolve))}
  assert.equal((await locks.ensureIdle(directory,quiet)).recovered,true)
 }))
 
@@ -80,7 +85,7 @@ test('an unrecorded dedicated installer process prevents legacy lock cleanup',()
   await new Promise((resolve,reject)=>{child.stdout.once('data',resolve);child.once('error',reject)})
   await seed(directory,{journal})
   await assert.rejects(locks.ensureIdle(directory),{code:'DSH_INSTALL_BUSY'})
- }finally{kill(child);if(child)await new Promise(resolve=>child.exitCode!==null?resolve():child.once('exit',resolve));await fs.rm(journal,{recursive:true,force:true,maxRetries:10,retryDelay:100})}
+ }finally{kill(child);if(child)await new Promise(resolve=>child.exitCode!==null||child.signalCode!==null?resolve():child.once('exit',resolve));await fs.rm(journal,{recursive:true,force:true,maxRetries:10,retryDelay:100})}
 }))
 
 test('simultaneous claimants acquire at most one lock and an old release cannot delete it',()=>fixture(async({root,directory})=>{
