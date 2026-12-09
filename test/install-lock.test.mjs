@@ -83,10 +83,10 @@ test('an unrecorded dedicated installer process prevents legacy lock cleanup',{t
   const windows=process.platform==='win32',script=path.join(journal,windows?'install.ps1':'install.sh')
   const ready=path.join(root,'fixture-ready')
   await fs.writeFile(script,windows?"[System.IO.File]::WriteAllText($env:LOCK_FIXTURE_READY,'ready')\nStart-Sleep -Seconds 30\n":'printf ready > "$LOCK_FIXTURE_READY"\nsleep 30\n')
-  child=spawn(windows?'powershell.exe':'/bin/sh',windows?['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',script]:[script],{env:{...process.env,LOCK_FIXTURE_READY:ready},detached:true,stdio:['ignore','ignore','pipe']})
-  let failure,stderr='';child.once('error',error=>{failure=error});child.stderr.on('data',data=>{stderr+=data})
+  child=spawn(windows?'powershell.exe':'/bin/sh',windows?['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',script]:[script],{env:{...process.env,LOCK_FIXTURE_READY:ready},windowsHide:true,detached:!windows,stdio:['pipe','pipe','pipe']})
+  let failure,stderr='';child.once('error',error=>{failure=error});child.stderr.on('data',data=>{stderr+=data});child.stdout.resume();child.stdin.on('error',()=>{});child.stdin.end()
   const deadline=Date.now()+10000
-  while(true){try{await fs.access(ready);break}catch{}if(failure)throw failure;if(Date.now()>deadline||child.exitCode!==null)throw Error('Installer fixture did not become ready: '+stderr);await new Promise(resolve=>setTimeout(resolve,25))}
+  while(true){try{await fs.access(ready);break}catch{}if(failure)throw failure;if(Date.now()>deadline||child.exitCode!==null)throw Error(`Installer fixture did not become ready (exit=${child.exitCode}, signal=${child.signalCode}): ${stderr}`);await new Promise(resolve=>setTimeout(resolve,25))}
   await seed(directory,{journal})
   await assert.rejects(locks.ensureIdle(directory),{code:'DSH_INSTALL_BUSY'})
  }finally{kill(child);await stopped(child);await fs.rm(journal,{recursive:true,force:true,maxRetries:10,retryDelay:100})}
