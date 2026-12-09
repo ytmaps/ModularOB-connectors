@@ -17,6 +17,7 @@ async function seed(directory,changes={}){
  await fs.writeFile(path.join(directory,'owner.json'),JSON.stringify(owner));return owner
 }
 function kill(child){if(!child?.pid)return;try{if(process.platform==='win32')execFileSync('taskkill',['/PID',String(child.pid),'/T','/F'],{stdio:'ignore'});else process.kill(-child.pid,'SIGKILL')}catch{}}
+async function stopped(child){if(!child||child.exitCode!==null||child.signalCode!==null)return;await new Promise(resolve=>{const timer=setTimeout(resolve,3000);child.once('exit',()=>{clearTimeout(timer);resolve()})})}
 
 test('live owners remain protected even when their heartbeat is old',()=>fixture(async({directory})=>{
  const lease=await locks.acquire(directory)
@@ -56,7 +57,7 @@ test('a live orphaned installer child prevents reclamation after the owner exits
   await seed(directory,{children:[identity]})
   await assert.rejects(locks.ensureIdle(directory,quiet),{code:'DSH_INSTALL_BUSY'})
   assert.ok(await locks.processIdentity(child.pid),'reclamation must not terminate the child')
- }finally{kill(child);await new Promise(resolve=>child.exitCode!==null||child.signalCode!==null?resolve():child.once('exit',resolve))}
+ }finally{kill(child);await stopped(child)}
  assert.equal((await locks.ensureIdle(directory,quiet)).recovered,true)
 }))
 
@@ -75,17 +76,20 @@ test('unknown or malformed lock state is preserved while ownership cannot be ver
  assert.equal(await fs.readFile(path.join(directory,'owner.json'),'utf8'),'{incomplete')
 }))
 
-test('an unrecorded dedicated installer process prevents legacy lock cleanup',()=>fixture(async({root,directory})=>{
+test('an unrecorded dedicated installer process prevents legacy lock cleanup',{timeout:45000},()=>fixture(async({root,directory})=>{
  const journal=await fs.mkdtemp(path.join(os.tmpdir(),'dsh-install-transaction-'))
  let child
  try{
   const windows=process.platform==='win32',script=path.join(journal,windows?'install.ps1':'install.sh')
-  await fs.writeFile(script,windows?"Write-Host READY\nStart-Sleep -Seconds 30\n":"echo READY\nsleep 30\n")
-  child=spawn(windows?'powershell.exe':'/bin/sh',windows?['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',script]:[script],{detached:true,stdio:['ignore','pipe','pipe']})
-  await new Promise((resolve,reject)=>{child.stdout.once('data',resolve);child.once('error',reject)})
+  const ready=path.join(root,'fixture-ready')
+  await fs.writeFile(script,windows?"[System.IO.File]::WriteAllText($env:LOCK_FIXTURE_READY,'ready')\nStart-Sleep -Seconds 30\n":'printf ready > "$LOCK_FIXTURE_READY"\nsleep 30\n')
+  child=spawn(windows?'powershell.exe':'/bin/sh',windows?['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',script]:[script],{env:{...process.env,LOCK_FIXTURE_READY:ready},detached:true,stdio:['ignore','ignore','pipe']})
+  let failure,stderr='';child.once('error',error=>{failure=error});child.stderr.on('data',data=>{stderr+=data})
+  const deadline=Date.now()+10000
+  while(true){try{await fs.access(ready);break}catch{}if(failure)throw failure;if(Date.now()>deadline||child.exitCode!==null)throw Error('Installer fixture did not become ready: '+stderr);await new Promise(resolve=>setTimeout(resolve,25))}
   await seed(directory,{journal})
   await assert.rejects(locks.ensureIdle(directory),{code:'DSH_INSTALL_BUSY'})
- }finally{kill(child);if(child)await new Promise(resolve=>child.exitCode!==null||child.signalCode!==null?resolve():child.once('exit',resolve));await fs.rm(journal,{recursive:true,force:true,maxRetries:10,retryDelay:100})}
+ }finally{kill(child);await stopped(child);await fs.rm(journal,{recursive:true,force:true,maxRetries:10,retryDelay:100})}
 }))
 
 test('simultaneous claimants acquire at most one lock and an old release cannot delete it',()=>fixture(async({root,directory})=>{
