@@ -32,7 +32,7 @@ test('preflight checks external runtime, installer, current-vault IPC, official 
  assert.equal(plan.targets.connector,'0.6.14');assert.equal(plan.env.DSH_TARGET_CLI_VERSION,'0.2.2-rc.5')
  assert.ok(plan.env.PATH.startsWith(c.root+path.delimiter))
  assert.ok(c.calls.some(call=>call.args.includes('vault=测试 vault')&&call.args.includes('info=path')))
- assert.equal(c.checks.filter(c=>c.status==='passed').length,7)
+ assert.equal(c.checks.filter(c=>c.status==='passed').length,8)
 }))
 test('repair reuses compatible tools and plans a backed-up rebuild for a retired store',()=>fixture(async c=>{
  const profile=path.join(c.root,'.dsh/profiles/web');await fs.mkdir(path.join(profile,'node_modules'),{recursive:true})
@@ -54,6 +54,21 @@ test('repair reuses compatible tools and plans a backed-up rebuild for a retired
 test('Node 22 fails before metadata lookups or any installation',()=>fixture(async c=>{
  c.options.execute=async()=> 'v22.19.0';c.options.readMetadata=()=>assert.fail('must not resolve/install packages')
  await assert.rejects(preflight.preflight(c.plugin,c.runtime,c.options),/>=24.9.0|≥24.9.0/)
+}))
+test('Windows npm prefix failures are caught before metadata or installation, without executing a shim',()=>fixture(async c=>{
+ const root=path.join(c.root,'node_modules/npm');await fs.mkdir(path.join(root,'bin'),{recursive:true})
+ await fs.writeFile(path.join(root,'package.json'),JSON.stringify({name:'npm',bin:{npm:'bin/npm-cli.cjs'}}))
+ const entry=path.join(root,'bin/npm-cli.cjs');await fs.writeFile(entry,'')
+ c.options.platform='win32';c.candidates.npm=[path.join(c.root,'npm.cmd')]
+ const execute=c.options.execute
+ c.options.execute=(cmd,args,opts)=>{
+  assert.notEqual(cmd,c.candidates.npm[0],'must not execute npm.cmd')
+  if(args[0]&&path.basename(args[0])==='npm-cli.cjs')return args[1]==='--version'?'11.9.0':'C:\\Users\\ZhuanZ (无密码)\\npm\nextra output'
+  return execute(cmd,args,opts)
+ }
+ c.options.readMetadata=()=>assert.fail('must stop before metadata or installation')
+ await assert.rejects(preflight.preflight(c.plugin,c.runtime,c.options),/多行/)
+ assert.equal(c.checks.at(-1).id,'npm-path');assert.equal(c.checks.at(-1).status,'failed')
 }))
 test('target manifest engines can raise the required Node version',()=>fixture(async c=>{
  c.manifests['@deepseek-ai/dsh'].engines.node='>=26.0.0'

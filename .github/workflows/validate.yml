@@ -30,7 +30,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node --test --test-concurrency=1 test/installer-windows.test.mjs test/installer-windows-flow.test.mjs test/install-preflight.test.mjs test/install-transaction.test.mjs test/install-lock.test.mjs test/install-tool-env.test.mjs test/web-service.test.mjs test/pnpm-policy.test.mjs test/cli-inline-runtime.test.mjs
+      - run: node --test --test-concurrency=1 test/installer-windows.test.mjs test/installer-windows-flow.test.mjs test/install-preflight.test.mjs test/install-npm.test.mjs test/install-transaction.test.mjs test/install-lock.test.mjs test/install-tool-env.test.mjs test/web-service.test.mjs test/pnpm-policy.test.mjs test/cli-inline-runtime.test.mjs
 
   windows-real-npm:
     runs-on: windows-latest

@@ -58,6 +58,8 @@ class Plugin {
     assert.doesNotMatch(first,/dsh-web-runtime\.cjs/)
     assert.doesNotMatch(first,/require\(['"]\.\/install-lock\.cjs['"]\)/)
     assert.match(first,/const MODULAROB_INSTALL_LOCK =/)
+    assert.match(first,/const MODULAROB_INSTALL_NPM =/)
+    assert.doesNotMatch(first,/require\(['"]\.\/install-npm\.cjs['"]\)/)
     assert.ok(first.includes("exe$'}"),'PowerShell dollar-quote source must survive embedding literally')
     assert.doesNotMatch(first,/DSH_CONNECTOR_TARBALL|connectorTarball|checksum mismatch/)
     const match=first.match(/const DSH_WEB_UNIX_SCRIPT_B64 = '([^']+)'/)

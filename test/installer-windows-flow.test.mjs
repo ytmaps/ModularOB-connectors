@@ -15,7 +15,7 @@ import baseRuntime from '../lib/web-runtime.cjs'
 import service from '../lib/web-service.cjs'
 
 for(const mode of ['success','noop','bad-auth','syntax-error'])test(`Windows production installation chain: ${mode}`,{skip:process.platform!=='win32',timeout:60000},async context=>{
- const root=await fs.mkdtemp(path.join(os.tmpdir(),'完整安装 with spaces-'))
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'完整安装 (无密码)（中文） with spaces-'))
  let runtime
  try {
   const bin=path.join(root,'bin'),dshHome=path.join(root,'dsh'),state=path.join(dshHome,'obsidian-web')
@@ -59,6 +59,9 @@ else if(tool==='obsidian') {
  }
 }
 `)
+  const npmRoot=path.join(bin,'node_modules/npm');await fs.mkdir(path.join(npmRoot,'bin'),{recursive:true})
+  await fs.writeFile(path.join(npmRoot,'package.json'),JSON.stringify({name:'npm',bin:{npm:'bin/npm-cli.cjs'}}))
+  await fs.writeFile(path.join(npmRoot,'bin/npm-cli.cjs'),`process.argv.splice(2,0,'npm');require(${JSON.stringify(cli)});`)
   const env={...preflight.normalizedEnv(process.env,[bin]),DSH_HOME:dshHome,FIXTURE_ROOT:root,FIXTURE_BIN:bin,FIXTURE_CALLS:calls,FIXTURE_MODE:mode,FIXTURE_VIEWER:viewer,FIXTURE_VENDOR:fileURLToPath(new URL('../lib/vendor/yaml',import.meta.url))}
   runtime={...baseRuntime,stateDir:()=>state,
    readUrl:()=>{try{return syncFs.readFileSync(path.join(state,'url'),'utf8').trim()}catch{return ''}},
@@ -84,6 +87,7 @@ else if(tool==='obsidian') {
    assert.ok(progress.some(p=>p.percent===50));assert.ok(progress.some(p=>p.percent===75));assert.ok(progress.some(p=>p.percent===92))
    const operations=(await fs.readFile(calls,'utf8')).trim().split('\n').map(JSON.parse)
    assert.ok(operations.some(o=>o.tool==='npm'&&o.args[0]==='install'))
+   assert.ok(operations.some(o=>o.tool==='npm'&&o.args[0]==='config'))
    assert.equal(operations.some(o=>o.tool==='npm.ps1'),false,'PowerShell shim must not reparse the install arguments')
    assert.ok(operations.some(o=>o.tool==='npm'&&o.args.includes('--allow-scripts=pnpm,@deepseek-ai/dsh-subprocess-local,koffi,node-pty,protobufjs')))
    assert.ok(operations.some(o=>o.tool==='dsh'&&o.args[0]==='plugin'))

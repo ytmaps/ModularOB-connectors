@@ -15,29 +15,35 @@ Write-Host 'PROGRESS 4 检查 npm / nvm 配置'
 # Process-local configuration; do not rewrite the user's npm settings.
 $env:npm_config_fetch_retries = '1'
 $env:npm_config_fetch_timeout = '15000'
-# Use the same native shim that passed preflight. npm.ps1 reparses its caller's
-# text and can lose a function's splatted arguments, leaving npm with only flags.
+# The CLI Commander plan pins a system node.exe and npm's validated JS entry.
+# Arguments stay an array; npm.cmd and cmd.exe never parse these npm paths.
+if ($env:DSH_INSTALL_TRANSACTION -eq '1' -and (-not $env:DSH_NODE_EXECUTABLE -or -not $env:DSH_NPM_CLI_JS -or -not $env:DSH_NPM_PREFIX)) { throw 'Missing verified npm installation plan; run preflight again' }
 $npmCommand = $env:DSH_NPM_EXECUTABLE
-if (-not $npmCommand) {
-  $npmInfo = Get-Command npm.cmd -ErrorAction Stop
-  $npmCommand = if ($npmInfo.Source) { $npmInfo.Source } else { $npmInfo.Name }
+function Invoke-Npm {
+  if ($env:DSH_NODE_EXECUTABLE -and $env:DSH_NPM_CLI_JS) {
+    & $env:DSH_NODE_EXECUTABLE $env:DSH_NPM_CLI_JS @args
+  } else {
+    # Compatibility for standalone scripts; CLI Commander always supplies a plan.
+    if (-not $npmCommand) { $script:npmCommand = (Get-Command npm.cmd -ErrorAction Stop).Source }
+    & $npmCommand @args
+  }
 }
-if ($npmCommand -match '\.ps1$') { throw 'The installer requires npm.cmd, not npm.ps1' }
 function Invoke-NpmInstall {
   $installArguments = @($args) + @('--registry=https://registry.npmjs.org/', '--prefer-online')
-  Write-Host ('RUN npm.cmd ' + ($installArguments -join ' '))
-  & $npmCommand @installArguments
+  Write-Host ('RUN npm ' + ($installArguments -join ' '))
+  Invoke-Npm @installArguments
   if ($LASTEXITCODE -ne 0) { throw "npm.cmd installation failed (exit $LASTEXITCODE); see the npm output above" }
 }
 
 # 2. ensure npm global bin is on PATH
-$npmBin = (& $npmCommand config get prefix)
-if ($LASTEXITCODE -ne 0 -or -not [IO.Path]::IsPathRooted($npmBin)) { throw 'Could not determine npm global prefix' }
+$npmBin = $env:DSH_NPM_PREFIX
+if (-not $npmBin) { $npmBin = (Invoke-Npm config get prefix | Out-String).Trim() }
+if (-not $npmBin -or -not [IO.Path]::IsPathRooted($npmBin)) { throw 'Could not determine npm global prefix' }
 $env:Path = "$env:DSH_NODE_DIR;$npmBin;$env:Path"
 $nodeVersion = (& node --version | Out-String).Trim() -replace '^v',''
 if ($LASTEXITCODE -ne 0 -or $nodeVersion -notmatch '^\d+\.\d+\.\d+$' -or [version]$nodeVersion -lt [version]'24.9.0') { throw '需要系统 Node.js >=24.9.0，请更新 Node.js 并重启 Obsidian。' }
 function Read-NpmVersion($spec) {
-  $text = & $npmCommand view $spec version --json --prefer-online --registry=https://registry.npmjs.org/
+  $text = Invoke-Npm view $spec version --json --prefer-online --registry=https://registry.npmjs.org/
   if ($LASTEXITCODE -ne 0) { throw "Could not read npm official $spec" }
   $v = ($text | Out-String | ConvertFrom-Json)
   if ($v -isnot [string] -or $v -notmatch '^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$') { throw 'Invalid npm version' }
@@ -45,7 +51,7 @@ function Read-NpmVersion($spec) {
 }
 $dshVersion = if ($env:DSH_TARGET_CLI_VERSION) { $env:DSH_TARGET_CLI_VERSION } else { Read-NpmVersion '@deepseek-ai/dsh@latest' }
 $pnpmTarget = if ($env:DSH_TARGET_PNPM_VERSION) { $env:DSH_TARGET_PNPM_VERSION } else { Read-NpmVersion 'pnpm@latest' }
-$engineJson = & $npmCommand view "@deepseek-ai/dsh@$dshVersion" engines.node --json --prefer-online --registry=https://registry.npmjs.org/
+$engineJson = Invoke-Npm view "@deepseek-ai/dsh@$dshVersion" engines.node --json --prefer-online --registry=https://registry.npmjs.org/
 if ($LASTEXITCODE -ne 0) { throw 'Could not verify DSH Node requirement' }
 $engine = ($engineJson | Out-String | ConvertFrom-Json)
 if ($engine -notmatch '^>=\s*(\d+(?:\.\d+){0,2})$') { throw 'Cannot verify DSH Node requirement' }

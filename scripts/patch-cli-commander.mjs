@@ -23,14 +23,18 @@ function replaceMethod(start, end, replacement) {
   main = main.slice(0, a) + replacement + '\n\n' + main.slice(b)
 }
 // Replace progress modal and install handler with the cancellable transaction workflow.
+const npmSource = fs.readFileSync(new URL('../lib/install-npm.cjs',import.meta.url),'utf8').replace(/^module\.exports = /mu,'return ')
 const lockSource = fs.readFileSync(new URL('../lib/install-lock.cjs',import.meta.url),'utf8').replace(/^module\.exports = /mu,'return ')
-const transactionSource = fs.readFileSync(new URL('../lib/install-transaction.cjs', import.meta.url), 'utf8').replace(/^module\.exports = /mu, 'return ').replace("require('./install-lock.cjs')",'MODULAROB_INSTALL_LOCK')
+const transactionSource = fs.readFileSync(new URL('../lib/install-transaction.cjs', import.meta.url), 'utf8').replace(/^module\.exports = /mu, 'return ').replace("require('./install-lock.cjs')",'MODULAROB_INSTALL_LOCK').replace("require('./install-npm.cjs')",'MODULAROB_INSTALL_NPM')
 const installUISource = fs.readFileSync(new URL('./install-modal.cjs', import.meta.url), 'utf8').replace(/^module\.exports = /mu, 'return ')
-const preflightSource = fs.readFileSync(new URL('../lib/install-preflight.cjs',import.meta.url),'utf8').replace(/^module\.exports = /mu,'return ').replace("require('./install-lock.cjs')",'MODULAROB_INSTALL_LOCK')
+const preflightSource = fs.readFileSync(new URL('../lib/install-preflight.cjs',import.meta.url),'utf8').replace(/^module\.exports = /mu,'return ').replace("require('./install-lock.cjs')",'MODULAROB_INSTALL_LOCK').replace("require('./install-npm.cjs')",'MODULAROB_INSTALL_NPM')
 main = main.replace(/\/\/ BEGIN MODULAROB INSTALL FLOW[\s\S]*?\/\/ END MODULAROB INSTALL FLOW\n*/u, '')
 const installAnchor = 'const DSH_WEB_UNIX_SCRIPT_B64 = '
 if (!main.includes(installAnchor)) throw Error('Missing installer anchor')
 main = main.replace(installAnchor, () => `// BEGIN MODULAROB INSTALL FLOW
+const MODULAROB_INSTALL_NPM = (() => {
+${npmSource}
+})();
 const MODULAROB_INSTALL_LOCK = (() => {
 ${lockSource}
 })();

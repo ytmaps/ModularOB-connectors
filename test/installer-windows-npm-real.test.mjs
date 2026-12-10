@@ -7,16 +7,17 @@ import path from 'node:path'
 import os from 'node:os'
 import {execFile} from 'node:child_process'
 import preflight from '../lib/install-preflight.cjs'
+import preflightNpm from '../lib/install-npm.cjs'
 import transaction from '../lib/install-transaction.cjs'
 
 test('Windows npm 11.21.3 really installs DSH and pnpm through the production bootstrap',{
  skip:process.platform!=='win32'||process.env.RUN_REAL_NPM_INSTALL!=='1',timeout:1200000,
 },async context=>{
- const root=await fs.mkdtemp(path.join(os.tmpdir(),'真实安装 with spaces-'))
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'真实安装 (无密码)（中文） with spaces-'))
  try {
   const nodeDir=path.dirname(process.execPath),npm=path.join(nodeDir,'npm.cmd'),prefix=path.join(root,'npm prefix')
   const env={...preflight.normalizedEnv(process.env,[nodeDir]),npm_config_prefix:prefix,
-   DSH_HOME:path.join(root,'dsh'),DSH_NODE_DIR:nodeDir,DSH_NPM_EXECUTABLE:npm,
+   DSH_HOME:path.join(root,'dsh'),DSH_NODE_DIR:nodeDir,DSH_NPM_EXECUTABLE:npm,DSH_NODE_EXECUTABLE:process.execPath,DSH_NPM_CLI_JS:preflightNpm.cliEntry(npm),DSH_NPM_PREFIX:prefix,
    DSH_CLI_EXECUTABLE:path.join(prefix,'dsh.cmd'),DSH_TARGET_CLI_VERSION:'0.2.2-rc.5',DSH_TARGET_PNPM_VERSION:'12.26.0'}
   const version=await preflight.run(npm,['--version'],{env})
   assert.equal(version.trim(),'11.21.3')
@@ -41,7 +42,7 @@ test('Windows npm 11.21.3 really installs DSH and pnpm through the production bo
    },
   })
   console.log('Real installation transaction committed and temporary cache removed')
-  assert.ok(output.some(line=>line.includes('RUN npm.cmd install -g')))
+  assert.ok(output.some(line=>line.includes('RUN npm install -g')))
   assert.ok(output.some(line=>line.includes('PROGRESS 45')))
   assert.doesNotMatch(output.join(''),/Unknown env config|npm <command>/)
  }catch(error){
