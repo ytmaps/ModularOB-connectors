@@ -17,7 +17,7 @@ async function fixture(run) {
    'modularob-connectors':{name:'modularob-connectors',version:'0.6.14',engines:{node:'>=22.19.0'},dsh:{bundle:true}},
    pnpm:{name:'pnpm',version:'12.26.0',engines:{node:'>=18'}},
   }
-  const options={candidates,home:root,env:{PATH:'/original'},onCheck:r=>checks.push(r),readMetadata:async name=>manifests[name],execute:async(executable,args,options)=>{
+  const options={platform:'linux',candidates,home:root,env:{PATH:'/original'},onCheck:r=>checks.push(r),readMetadata:async name=>manifests[name],execute:async(executable,args,options)=>{
    calls.push({executable,args,options})
    if(executable===candidates.node[0])return 'v24.10.0'
    if(executable===candidates.npm[0])return args[0]==='config'?root:'11.0.0'
