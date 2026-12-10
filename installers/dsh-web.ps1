@@ -24,7 +24,10 @@ function Invoke-Npm {
     & $env:DSH_NODE_EXECUTABLE $env:DSH_NPM_CLI_JS @args
   } else {
     # Compatibility for standalone scripts; CLI Commander always supplies a plan.
-    if (-not $npmCommand) { $script:npmCommand = (Get-Command npm.cmd -ErrorAction Stop).Source }
+    if (-not $npmCommand) {
+      $npmInfo = Get-Command npm.cmd -ErrorAction Stop
+      $script:npmCommand = if ($npmInfo.Source) { $npmInfo.Source } else { $npmInfo.Name }
+    }
     & $npmCommand @args
   }
 }
@@ -37,7 +40,10 @@ function Invoke-NpmInstall {
 
 # 2. ensure npm global bin is on PATH
 $npmBin = $env:DSH_NPM_PREFIX
-if (-not $npmBin) { $npmBin = (Invoke-Npm config get prefix | Out-String).Trim() }
+if (-not $npmBin) {
+  $npmBin = (Invoke-Npm config get prefix | Out-String).Trim()
+  if ($LASTEXITCODE -ne 0) { throw "npm config get prefix failed (exit $LASTEXITCODE)" }
+}
 if (-not $npmBin -or -not [IO.Path]::IsPathRooted($npmBin)) { throw 'Could not determine npm global prefix' }
 $env:Path = "$env:DSH_NODE_DIR;$npmBin;$env:Path"
 $nodeVersion = (& node --version | Out-String).Trim() -replace '^v',''
