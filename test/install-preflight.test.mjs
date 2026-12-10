@@ -30,7 +30,7 @@ async function fixture(run) {
 test('preflight checks external runtime, installer, current-vault IPC, official targets and port',()=>fixture(async c=>{
  const plan=await preflight.preflight(c.plugin,c.runtime,c.options)
  assert.equal(plan.targets.connector,'0.6.14');assert.equal(plan.env.DSH_TARGET_CLI_VERSION,'0.2.2-rc.5')
- assert.ok(plan.env.PATH.startsWith(c.root+path.delimiter))
+ assert.ok(plan.env.PATH.startsWith(c.root+':'))
  assert.ok(c.calls.some(call=>call.args.includes('vault=测试 vault')&&call.args.includes('info=path')))
  assert.equal(c.checks.filter(c=>c.status==='passed').length,8)
 }))
