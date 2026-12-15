@@ -16,15 +16,19 @@ One small tool, `obsidian_file`, gives the agent vault-relative read/list/search
 
 ## Install
 
-Requires DSH and pnpm 12.23.0 or newer. Close the DSH app you are updating and choose its profile:
+Use the command for the DSH app you are updating.
 
 **Desktop**
 
+Open Desktop once, quit it fully, then use the CLI supplied by Desktop. If you see `managed exclusively by the Electron application`, switch to that CLI. On a default macOS installation, replace the initial `dsh` below with `"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh"`.
+
 ```sh
-dsh plugin --profile desktop add modularob-connectors@latest --minimum-release-age-exclude=modularob-connectors --registry=https://registry.npmjs.org/
+dsh plugin --profile desktop add modularob-connectors@latest --config.minimum-release-age-exclude=modularob-connectors --registry=https://registry.npmjs.org/
 ```
 
 **Web**
+
+Stop the Web service first. Use DSH with pnpm 12.23.0 or newer.
 
 ```sh
 dsh plugin --profile web add modularob-connectors@latest --minimum-release-age-exclude=modularob-connectors --registry=https://registry.npmjs.org/

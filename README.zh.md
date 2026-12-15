@@ -16,15 +16,19 @@
 
 ## 安装
 
-需要已安装 DSH 和 pnpm 12.23.0 或更新版本。关闭需要更新的 DSH 应用，选择对应的 profile：
+根据使用的 DSH 应用选择安装或更新命令。
 
 **桌面版**
 
+先打开一次桌面应用并完全退出。使用桌面应用提供的 `dsh`。若提示 `managed exclusively by the Electron application`，请切换到桌面应用自带的命令。macOS 默认安装时，可将下方开头的 `dsh` 替换为 `"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh"`。
+
 ```sh
-dsh plugin --profile desktop add modularob-connectors@latest --minimum-release-age-exclude=modularob-connectors --registry=https://registry.npmjs.org/
+dsh plugin --profile desktop add modularob-connectors@latest --config.minimum-release-age-exclude=modularob-connectors --registry=https://registry.npmjs.org/
 ```
 
 **Web 版**
+
+先停止 Web 服务。需要已安装 DSH 和 pnpm 12.23.0 或更新版本。
 
 ```sh
 dsh plugin --profile web add modularob-connectors@latest --minimum-release-age-exclude=modularob-connectors --registry=https://registry.npmjs.org/
