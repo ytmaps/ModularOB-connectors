@@ -4,7 +4,7 @@
 
 [![npm 版本](https://img.shields.io/npm/v/modularob-connectors)](https://www.npmjs.com/package/modularob-connectors)
 
-当前版本：**0.6.15**。
+**0.6.16** 支持 DSH 0.2.2 和 0.3，按宿主提供的认证接口自动适配。若升级后无法读取仓库，请更新连接器，重启 DSH 并重新打开会话。
 
 只做三件事：
 

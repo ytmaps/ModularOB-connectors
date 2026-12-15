@@ -151,11 +151,11 @@ export function apply(ctx, config) {
     return next()
   })
 
-  ctx.inject(['webServer', 'connection'], (webCtx) => {
+  ctx.inject(['webServer'], (webCtx) => {
     webCtx.effect(
-      () => registerVaultApi(webCtx, obsidian, { connection: webCtx.connection, profile, skills: skillManager, updater, appearance }),
+      () => registerVaultApi(webCtx, obsidian, { profile, skills: skillManager, updater, appearance }),
       'modularob-connectors: vault api',
     )
-    if (appearance) webCtx.effect(() => registerAppearanceEvents(webCtx, webCtx.connection, appearance), 'modularob-connectors: appearance events')
+    if (appearance) webCtx.effect(() => registerAppearanceEvents(webCtx, appearance), 'modularob-connectors: appearance events')
   })
 }

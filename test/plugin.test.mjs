@@ -125,13 +125,15 @@ test('vault API authenticates and dispatches', async () => {
     let route = null
     const ctx = {
       logger: { warn() {} },
+      get: name => name === 'connection' ? connection : undefined,
       webServer: { register(candidate) { route = candidate; return () => {} } },
     }
     const connection = {
+      authorizeIndex() {},
       admit(request) {
         if (request.headers.host !== '127.0.0.1:1') return { rejection: 403 }
         if (request.headers.authorization !== 'Bearer ok') return { rejection: 401 }
-        return { peer: { principal: 'owner' } }
+        return { peer: { principal: { kind: 'owner' } } }
       },
     }
     const defaultFile = path.join(base, 'profile-default.md')
@@ -170,7 +172,7 @@ test('vault API authenticates and dispatches', async () => {
       check: async () => ({ supported: true, currentVersion: '0.6.0', latestVersion: '0.6.1', updateAvailable: true }),
       apply: async version => { assert.equal(version, '0.6.1'); return ({ supported: true, currentVersion: '0.6.0', latestVersion: '0.6.1', updateAvailable: true, result: { changed: true } }) },
     }
-    registerVaultApi(ctx, service, { connection, profile, skills, updater, appearance: createAppearanceStore({ file: path.join(base, 'appearance.json'), profile: 'test' }) })
+    registerVaultApi(ctx, service, { profile, skills, updater, appearance: createAppearanceStore({ file: path.join(base, 'appearance.json'), profile: 'test' }) })
     assert.equal(route.path, API_PATH)
 
     const call = async (payload, headers = { host: '127.0.0.1:1', authorization: 'Bearer ok' }) => {

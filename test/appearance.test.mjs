@@ -43,10 +43,18 @@ test('appearance event stream admits only authenticated GET requests and dispose
   let route,closed=false,subscribeCount=0
   const ctx={webServer:{register:r=>{route=r;return()=>{closed=true}}}}
   const store={snapshot:()=>({revision:1}),subscribe:()=>{subscribeCount++;return()=>{subscribeCount--}}}
-  const dispose=registerAppearanceEvents(ctx,{admit:req=>req.headers.authorized?{}:{rejection:401}},store)
+  const dispose=registerAppearanceEvents(ctx,store)
   function response(){const res=new EventEmitter();res.parts=[];res.writeHead=status=>{res.status=status};res.write=part=>res.parts.push(part);res.end=()=>res.emit('close');return res}
-  const denied=response();route.handler({headers:{},method:'GET'},denied);assert.equal(denied.status,401);assert.equal(subscribeCount,0)
-  const accepted=response();route.handler({headers:{authorized:true},method:'GET'},accepted);assert.equal(accepted.status,200);assert.match(accepted.parts[0],/revision/);assert.equal(subscribeCount,1)
+  const denied=response();route.handler({headers:{},method:'GET'},denied,undefined);assert.equal(denied.status,401);assert.equal(subscribeCount,0)
+  const controller = new AbortController()
+  const revoked = response()
+  route.handler({method:'GET'}, revoked, {principal:{kind:'owner'},signal:controller.signal})
+  assert.equal(subscribeCount, 1)
+  controller.abort()
+  assert.equal(subscribeCount, 0)
+  revoked.emit('close')
+  assert.equal(subscribeCount, 0)
+  const accepted=response();route.handler({headers:{},method:'GET'},accepted,{principal:{kind:'owner'}});assert.equal(accepted.status,200);assert.match(accepted.parts[0],/revision/);assert.equal(subscribeCount,1)
   dispose();assert.equal(closed,true);assert.equal(subscribeCount,0)
 })
 

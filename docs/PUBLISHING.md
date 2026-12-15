@@ -1,6 +1,12 @@
 # Packaging and distribution
 
-Current release: **0.6.15**. Installation and updates use npm official latest. With an Obsidian workspace image, default message inputs, dialogs and menus now use opaque surface colors. Customizing a control, message bubble or settings card preserves the page/sidebar backdrop; only explicit page/sidebar colors opt out of that adaptation. Light/dark mode, per-field opacity and autosave retain their existing behavior.
+Release **0.6.16** uses owner authentication for the JSON API and appearance events. Verify both the legacy two-argument route and the authenticated peer contract before publishing. Run the compatibility check with each new DSH release.
+
+The DSH compatibility workflow tests the packaged connector against fixed 0.2.2 and 0.3 hosts and the npm latest tag on pushes to main, release tags and pull requests. Run it manually after a DSH upgrade, or use an isolated local DSH installation.
+
+```sh
+DSH_TEST_BIN=/path/to/dsh/lib/bin.js DSH_TEST_PACKAGE=/path/to/connector.tgz node --test test/host-compat.test.mjs
+```
 
 GitHub hosts source code and Git tags. npm official is the only connector distribution and update channel; GitHub Release assets and source archives are not installation inputs.
 

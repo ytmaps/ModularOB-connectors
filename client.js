@@ -357,6 +357,9 @@ window.__ModuleLoader__.load({
       'vault.choose': 'Choose vault',
       'vault.loading': 'Loading…',
       'vault.none': 'No Obsidian vaults found.',
+      'auth.unauthorized': 'Reopen DSH to sign in again.',
+      'auth.forbidden': 'DSH denied access. Check your address and owner permissions.',
+      'auth.unavailable': 'DSH authentication unavailable. Check DSH and connector versions.',
       'vault.loadFailed': 'Could not read Obsidian vaults.',
       'vault.failed': 'Could not change the Obsidian vault.',
       'vault.unavailable': 'Vault unavailable',
@@ -481,6 +484,9 @@ window.__ModuleLoader__.load({
       'vault.choose': '选择仓库',
       'vault.loading': '加载中…',
       'vault.none': '未找到 Obsidian 仓库。',
+      'auth.unauthorized': '请重新打开 DSH 以恢复登录。',
+      'auth.forbidden': 'DSH 拒绝访问，请检查访问地址和所有者权限。',
+      'auth.unavailable': 'DSH 认证服务不可用，请检查 DSH 和连接器版本。',
       'vault.loadFailed': '无法读取 Obsidian 仓库列表。',
       'vault.failed': '无法切换 Obsidian 仓库。',
       'vault.unavailable': '仓库不可用',
@@ -650,6 +656,15 @@ window.__ModuleLoader__.load({
       }
     }
 
+    function loadErrorKey(error, fallback) {
+      switch (error?.code) {
+        case 'unauthorized': return 'auth.unauthorized'
+        case 'forbidden': return 'auth.forbidden'
+        case 'host-auth-unavailable': return 'auth.unavailable'
+        default: return fallback
+      }
+    }
+
     async function callApi(method, params) {
       let response
       try {
@@ -670,8 +685,10 @@ window.__ModuleLoader__.load({
       } catch {
         body = null
       }
-      if (response.status === 401 || response.status === 403) {
-        throw new ApiError('unauthorized', body?.error?.message ?? 'unauthorized')
+      if (response.status === 401) throw new ApiError('unauthorized', 'unauthorized')
+      if (response.status === 403) throw new ApiError('forbidden', 'forbidden')
+      if (response.status === 503 && (raw.trim() === 'authentication unavailable' || body?.error?.code === 'host-auth-unavailable')) {
+        throw new ApiError('host-auth-unavailable', 'authentication unavailable')
       }
       if (!response.ok) throw new ApiError(body?.error?.code ?? `http-${response.status}`, body?.error?.message ?? `HTTP ${response.status}`)
       if (body === null || body.ok !== true) throw new ApiError(body?.error?.code ?? 'failed', body?.error?.message ?? 'request-failed')
@@ -748,6 +765,7 @@ window.__ModuleLoader__.load({
     function VaultMenuRow(props) {
       const { sessionId, t, dismiss, reportFailure } = props
       const [phase, setPhase] = useState('loading')
+      const [loadError, setLoadError] = useState(null)
       const [vaults, setVaults] = useState([])
       const [selectedId, setSelectedId] = useState('')
       const [stale, setStale] = useState(false)
@@ -770,7 +788,7 @@ window.__ModuleLoader__.load({
           })
           .catch((error) => {
             if (!alive.current) return
-            console.error('modularob-connectors: vault list failed', error)
+            setLoadError(loadErrorKey(error, 'vault.loadFailed'))
             setVaults([])
             setSelectedId('')
             setStale(false)
@@ -792,7 +810,7 @@ window.__ModuleLoader__.load({
       const selected = vaults.find(vault => vault.id === selectedId)
       const value = (() => {
         if (phase === 'loading') return t('vault.loading')
-        if (phase === 'error') return t('vault.loadFailed')
+        if (phase === 'error') return t(loadError)
         if (stale) return t('vault.unavailable')
         if (selected !== undefined) return selected.label ?? selected.path
         return t('vault.choose')
@@ -863,7 +881,7 @@ window.__ModuleLoader__.load({
         body = h('div', { key: 'loading', className: 'dsoc-note' }, t('vault.loading'))
       } else if (phase === 'error') {
         body = h('button', { key: 'retry', type: 'button', role: 'menuitem', className: 'dsoc-option', onClick: () => void load() }, [
-          h('span', { key: 'label', className: 'dsoc-option-label' }, t('vault.loadFailed')),
+          h('span', { key: 'label', className: 'dsoc-option-label' }, t(loadError)),
           h('span', { key: 'action', className: 'dsoc-option-note' }, t('action.retry')),
         ])
       } else if (vaults.length === 0) {
@@ -1238,6 +1256,7 @@ window.__ModuleLoader__.load({
     function ProfileSettings(props) {
       const { view = 'page', t } = props
       const [phase, setPhase] = useState('loading')
+      const [loadError, setLoadError] = useState(null)
       const [payload, setPayload] = useState(null)
       const [draft, setDraft] = useState(null)
       const [tab, setTab] = useState('collections')
@@ -1288,7 +1307,11 @@ window.__ModuleLoader__.load({
             }
             setPhase('ready')
           })
-          .catch(() => { if (alive.current) setPhase('error') })
+          .catch((error) => {
+            if (!alive.current) return
+            setLoadError(loadErrorKey(error, 'profile.loadFailed'))
+            setPhase('error')
+          })
       }
 
       useEffect(() => {
@@ -1298,6 +1321,7 @@ window.__ModuleLoader__.load({
       }, [])
 
       if (view === 'summary') {
+        if (phase === 'error') return h('span', { className: 'dsoc-cfg-summary' }, t(loadError))
         return h('span', { className: 'dsoc-cfg-summary' }, payload === null
           ? t('profile.loading')
           : t('profile.summary', {
@@ -1308,7 +1332,7 @@ window.__ModuleLoader__.load({
       if (phase === 'loading') return h('div', { className: 'dsoc-note' }, t('profile.loading'))
       if (phase === 'error') {
         return h(SettingsLayout, {}, [
-          h('p', { key: 'msg', className: 'dsoc-notice dsoc-notice--error' }, t('profile.loadFailed')),
+          h('p', { key: 'msg', className: 'dsoc-notice dsoc-notice--error' }, t(loadError)),
           h('button', { key: 'retry', type: 'button', className: 'dsoc-btn', onClick: () => void load() }, t('action.retry')),
         ])
       }

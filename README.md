@@ -4,7 +4,7 @@ English | [简体中文](README.zh.md)
 
 [![npm version](https://img.shields.io/npm/v/modularob-connectors)](https://www.npmjs.com/package/modularob-connectors)
 
-Current release: **0.6.15**.
+Release **0.6.16** supports DSH 0.2.2 and 0.3. The connector detects the host authentication interface at runtime. If an upgrade interrupted access, restart DSH after updating the connector and reopen the session.
 
 Three things, nothing else:
 

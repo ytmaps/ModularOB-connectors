@@ -1,0 +1,33 @@
+name: DSH authentication compatibility
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        dsh: ['0.2.2-rc.5', '0.3.0-rc.2', 'latest']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          check-latest: true
+      - name: Test the packed connector with DSH Web
+        env:
+          DSH_VERSION: ${{ matrix.dsh }}
+        run: |
+          npm install --prefix "$RUNNER_TEMP/host" --ignore-scripts --no-save --no-audit --no-fund --registry=https://registry.npmjs.org/ "@deepseek-ai/dsh@$DSH_VERSION"
+          export DSH_TEST_BIN="$RUNNER_TEMP/host/node_modules/@deepseek-ai/dsh/lib/bin.js"
+          export DSH_TEST_PACKAGE="$RUNNER_TEMP/$(npm pack --silent --pack-destination "$RUNNER_TEMP")"
+          node --test test/host-auth.test.mjs test/host-compat.test.mjs
